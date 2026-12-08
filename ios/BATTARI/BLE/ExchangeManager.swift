@@ -80,7 +80,7 @@ final class ExchangeManager: NSObject, ObservableObject {
         }
     }
 
-    /// G7「貼って続けて交換」で、もう一度探し始める
+    /// 交換を終えたあと（または保存に失敗したあと）、もう一度探し始める
     func resume() {
         guard me != nil else { return }
         active = true
@@ -203,7 +203,7 @@ final class ExchangeManager: NSObject, ObservableObject {
             linkTimeout?.cancel()
             if let partnerToken { detector.block(peer: partnerToken, at: Date()) }
             phase = .completed(received)
-            active = false // G7へ進む。続けて交換する場合は resume() で再開する
+            active = false // 画面側で保存してから resume() で次の相手を探す
         case let .ended(reason):
             linkTimeout?.cancel()
             if let partnerToken { detector.block(peer: partnerToken, at: Date()) }

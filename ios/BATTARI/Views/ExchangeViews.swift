@@ -1,44 +1,41 @@
 import SwiftData
 import SwiftUI
 
-/// G5（交換待機）→ G6（交換確認）→ G7（貼るかケースにしまうかを選ぶ）
+/// G5（交換待機）→ G6（交換確認）→ G5に戻る。受け取ったステッカーはケースにしまい、G4で選んで貼る
 struct ExchangeFlowView: View {
     let profile: MyProfile
     @EnvironmentObject private var auth: AuthService
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @StateObject private var manager = ExchangeManager()
-    /// G7で扱う、受け取ったばかりのステッカー
-    @State private var placing: Sticker?
+    /// 直前に受け取ったステッカー（G5に表示する）
+    @State private var received: ReceivedNotice?
     @State private var saveError: String?
 
     var body: some View {
         Group {
-            if let placing {
-                PlaceStickerView(sticker: placing, onFinish: close)
-                .transition(.move(edge: .bottom))
-            } else {
-                switch manager.phase {
-                case let .searching(lastEnd):
-                    SearchingView(profile: profile, radio: manager.radio, lastEnd: saveError ?? lastEnd, onClose: close)
-                case let .confirming(preview, thumbnail, waiting):
-                    ConfirmView(preview: preview, thumbnail: thumbnail, waiting: waiting, transferring: false,
-                                onAccept: manager.accept, onDecline: manager.decline)
-                case .transferring:
-                    ConfirmView(preview: lastPreview, thumbnail: lastThumbnail, waiting: true, transferring: true,
-                                onAccept: {}, onDecline: manager.decline)
-                case .completed:
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+            switch manager.phase {
+            case let .searching(lastEnd):
+                SearchingView(profile: profile, radio: manager.radio, lastEnd: saveError ?? lastEnd,
+                              received: received, onClose: close)
+            case let .confirming(preview, thumbnail, waiting):
+                ConfirmView(preview: preview, thumbnail: thumbnail, waiting: waiting, transferring: false,
+                            onAccept: manager.accept, onDecline: manager.decline)
+            case .transferring:
+                ConfirmView(preview: lastPreview, thumbnail: lastThumbnail, waiting: true, transferring: true,
+                            onAccept: {}, onDecline: manager.decline)
+            case .completed:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: placing?.id)
         .task {
             #if DEBUG
             if let screen = DemoData.screen {
-                if screen == "G7" { placing = try? context.fetch(FetchDescriptor<Sticker>()).first }
+                if screen == "G5r", let s = try? context.fetch(FetchDescriptor<Sticker>()).first {
+                    received = ReceivedNotice(name: s.displayName, icon: s.iconImage, shapeKey: s.partnerUid, placed: false)
+                }
                 if screen == "G6" { manager.debugShow(DemoData.confirming) }
-                if screen != "G5" { return }
+                if screen != "G5" && screen != "G5r" { return }
             }
             #endif
             // 開いた時点でアカウント状態を確認する。無効化・削除されていればログアウトしてG1へ
@@ -56,13 +53,17 @@ struct ExchangeFlowView: View {
                 lastPreview = preview
                 lastThumbnail = thumbnail
                 saveError = nil
-            case let .completed(received):
+                received = nil
+            case let .completed(data):
+                // ケースにしまって（貼ってある相手なら天板のまま更新して）、続けて次の相手を探す
                 do {
-                    placing = try StickerStore.saveReceived(received.profile, icon: received.icon, in: context)
+                    let sticker = try StickerStore.saveReceived(data.profile, icon: data.icon, in: context)
+                    received = ReceivedNotice(name: sticker.displayName, icon: sticker.iconImage,
+                                              shapeKey: sticker.partnerUid, placed: sticker.isPlaced)
                 } catch {
                     saveError = "ステッカーを保存できませんでした"
-                    manager.resume()
                 }
+                manager.resume()
             default: break
             }
         }
@@ -84,6 +85,7 @@ struct SearchingView: View {
     let profile: MyProfile
     let radio: ExchangeManager.Radio
     let lastEnd: String?
+    let received: ReceivedNotice?
     let onClose: () -> Void
     @State private var pulse = false
 
@@ -108,7 +110,11 @@ struct SearchingView: View {
                 .foregroundStyle(.white.opacity(0.75))
                 .multilineTextAlignment(.center)
                 .padding(.top, 10)
-            if let lastEnd {
+            if let received {
+                ReceivedBanner(notice: received)
+                    .padding(.top, 16)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+            } else if let lastEnd {
                 Text(lastEnd)
                     .font(.system(size: 14, weight: .bold))
                     .padding(.horizontal, 14)
@@ -158,6 +164,7 @@ struct SearchingView: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 24)
         .background(Theme.deepGradient.ignoresSafeArea())
+        .animation(.spring(duration: 0.35), value: received)
         .onAppear { pulse = true }
     }
 
@@ -240,91 +247,40 @@ struct ConfirmView: View {
     }
 }
 
-// MARK: - G7 ステッカー貼り付け
+// MARK: - G5 に出す「受け取りました」
 
-struct PlaceStickerView: View {
-    let sticker: Sticker
-    /// 貼る・しまうのどちらでもG4へ戻る
-    let onFinish: () -> Void
-    @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<Sticker> { $0.isPlaced }, sort: \Sticker.zIndex) private var stickers: [Sticker]
-    @State private var drag: CGSize = .zero
-    @State private var dragging = false
+/// 交換で受け取ったステッカーの知らせ
+struct ReceivedNotice: Equatable {
+    let name: String
+    let icon: Data
+    let shapeKey: String
+    /// 天板に貼ってある相手と再交換したとき（天板のまま更新される）
+    let placed: Bool
+}
+
+struct ReceivedBanner: View {
+    let notice: ReceivedNotice
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text("NEW STICKER")
-                .font(.system(size: 13, weight: .heavy))
-                .kerning(2)
-                .foregroundStyle(Theme.accent)
-                .padding(.top, 16)
-            Text("\(sticker.displayName)さんのステッカー")
-                .font(.system(size: 22, weight: .heavy))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .padding(.top, 6)
-            Text("ドラッグして貼る場所を決めよう。ケースにしまってあとで貼ってもOK")
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.sub)
-                .padding(.top, 6)
-
-            LaptopLid { size in
-                StickerCanvas(stickers: stickers, size: size, hidden: [sticker.id])
-                newSticker(in: size)
+        HStack(spacing: 12) {
+            StickerImage(image: notice.icon, shapeKey: notice.shapeKey, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("ステッカーをもらいました")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                Text("\(notice.name)さん")
+                    .font(.system(size: 17, weight: .heavy))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(notice.placed ? "天板のステッカーを新しくしました" : "ケースにしまいました。ホームで貼れます")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.top, 20)
-            .padding(.horizontal, 4)
-
-            Spacer(minLength: 12)
-            Button("ここに貼る") {
-                StickerStore.place(sticker, x: sticker.positionX, y: sticker.positionY, in: context)
-                onFinish()
-            }
-            .buttonStyle(PillButtonStyle())
-            Button("ケースにしまう") {
-                StickerStore.unplace(sticker, in: context)
-                onFinish()
-            }
-            .buttonStyle(PillButtonStyle(kind: .ghost))
-                .padding(.top, 12)
-                .padding(.bottom, 12)
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 20)
-        .background(Theme.background.ignoresSafeArea())
-    }
-
-    private func newSticker(in size: CGSize) -> some View {
-        let side = size.width * StickerLayout.stickerSize
-        let center = CGPoint(x: sticker.positionX * size.width, y: sticker.positionY * size.height)
-        return ZStack {
-            // 貼る位置の目安
-            Circle()
-                .strokeBorder(Theme.accent.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                .frame(width: side * 1.15, height: side * 1.15)
-                .position(center)
-            StickerImage(image: sticker.iconImage, shapeKey: sticker.partnerUid, size: side * 1.1, lifted: dragging)
-                .rotationEffect(.degrees(sticker.rotation))
-                .position(center)
-                .offset(drag)
-                .gesture(
-                    DragGesture()
-                        .onChanged { value in
-                            dragging = true
-                            drag = value.translation
-                        }
-                        .onEnded { value in
-                            let x = sticker.positionX + value.translation.width / size.width
-                            let y = sticker.positionY + value.translation.height / size.height
-                            let p = StickerLayout.clamp(x: x, y: y)
-                            sticker.positionX = p.x // 位置の確定はボタンで保存する
-                            sticker.positionY = p.y
-                            drag = .zero
-                            withAnimation(.spring(duration: 0.2)) { dragging = false }
-                        }
-                )
-                .accessibilityLabel("新しいステッカー。ドラッグして位置を決めます")
-        }
-        .zIndex(100_000)
+        .padding(12)
+        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 18))
+        .accessibilityElement(children: .combine)
     }
 }

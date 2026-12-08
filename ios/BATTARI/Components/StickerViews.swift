@@ -60,11 +60,11 @@ struct LaptopLid<Content: View>: View {
     }
 }
 
-/// 天板の上にステッカーを並べる（G4・G7）
+/// 天板の上にステッカーを並べる（G4）
 struct StickerCanvas: View {
     let stickers: [Sticker]
     var size: CGSize
-    /// G4: タップで詳細・長押しで移動。G7では nil（貼り済みのステッカーは動かさない）
+    /// G4: タップで詳細・長押しで移動。nil なら動かせない
     var onTap: ((Sticker) -> Void)?
     var onMove: ((Sticker, Double, Double) -> Void)?
     var hidden: Set<UUID> = []

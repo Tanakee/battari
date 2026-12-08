@@ -84,7 +84,7 @@ struct HomeView: View {
         .onAppear {
             switch DemoData.screen {
             case "G3": editing = true
-            case "G5", "G6", "G7": exchanging = true
+            case "G5", "G5r", "G6": exchanging = true
             case "G8": selected = placed.first
             case "case": caseOpen = true
             default: break

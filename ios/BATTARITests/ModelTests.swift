@@ -72,7 +72,7 @@ final class StickerStoreTests: XCTestCase {
         XCTAssertEqual(a.zIndex, 1)
         XCTAssertEqual(b.zIndex, 2)
         XCTAssertTrue((-15...15).contains(b.rotation))
-        XCTAssertFalse(a.isPlaced, "貼るかどうかはG7で決める")
+        XCTAssertFalse(a.isPlaced, "受け取ったステッカーはケースにしまう")
     }
 
     func testReExchangeOverwritesSamePartner() throws {

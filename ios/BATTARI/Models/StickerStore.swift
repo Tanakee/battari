@@ -8,7 +8,7 @@ enum StickerAction { case place, unplace, delete }
 @MainActor
 enum StickerStore {
     /// 交換で受け取ったプロフィールを保存する。同じ相手なら上書きする。
-    /// 貼るかしまうかはG7で決めるので、ここでは天板に貼らない（貼っていたものはそのまま）
+    /// 新しいステッカーはケースにしまう（G4で選んで貼る）。天板に貼ってある相手ならそのまま更新する
     @discardableResult
     static func saveReceived(_ profile: ProfilePayload, icon: Data, in context: ModelContext) throws -> Sticker {
         let all = try context.fetch(FetchDescriptor<Sticker>())
@@ -51,7 +51,7 @@ enum StickerStore {
                                    y: free.y + .random(in: -0.03...0.03, using: &rng))
     }
 
-    /// 指定の位置に貼り、最前面にする（G4の移動・G7の貼り付け）
+    /// 指定の位置に貼り、最前面にする（G4の移動）
     static func place(_ sticker: Sticker, x: Double, y: Double, in context: ModelContext) {
         let p = StickerLayout.clamp(x: x, y: y)
         let top = ((try? context.fetch(FetchDescriptor<Sticker>()))?.map(\.zIndex).max() ?? 0)
