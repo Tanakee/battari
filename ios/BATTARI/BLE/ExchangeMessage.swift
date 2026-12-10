@@ -7,6 +7,9 @@ struct ProfilePreview: Codable, Equatable {
     var displayName: String
     var department: String
     var grade: Int
+    /// ステッカーの形と大きさ（rawValue）。古いアプリから届くと nil
+    var shape: String? = nil
+    var size: String? = nil
 }
 
 /// 双方が承認した後に送るプロフィール
@@ -16,6 +19,9 @@ struct ProfilePayload: Codable, Equatable {
     var department: String
     var grade: Int
     var message: String
+    /// ステッカーの形と大きさ（rawValue）。古いアプリから届くと nil
+    var shape: String? = nil
+    var size: String? = nil
 }
 
 /// BLEでやりとりするメッセージ。

@@ -37,19 +37,49 @@ final class StickerLayoutTests: XCTestCase {
     }
 
     func testFreePositionAvoidsExistingAndStaysOnLid() {
-        let existing = [(x: 0.5, y: 0.5), (x: 0.2, y: 0.2)]
-        let p = StickerLayout.freePosition(existing: existing)
-        XCTAssertTrue((StickerLayout.minX...StickerLayout.maxX).contains(p.x))
-        XCTAssertTrue((StickerLayout.minY...StickerLayout.maxY).contains(p.y))
+        let small = StickerFootprint(shape: .circle, size: .small)
+        let large = StickerFootprint(shape: .capsule, size: .large)
+        let existing = [(x: 0.5, y: 0.5, footprint: large), (x: 0.2, y: 0.2, footprint: small)]
+        let p = StickerLayout.freePosition(existing: existing, for: large)
+        let r = StickerLayout.range(for: large)
+        XCTAssertTrue(r.x.contains(p.x))
+        XCTAssertTrue(r.y.contains(p.y))
         for e in existing {
-            XCTAssertGreaterThan(hypot(e.x - p.x, (e.y - p.y) / StickerLayout.lidAspect), StickerLayout.stickerSize)
+            XCTAssertGreaterThan(hypot(e.x - p.x, (e.y - p.y) / StickerLayout.lidAspect), e.footprint.radius + large.radius)
         }
     }
 
-    func testClamp() {
-        let p = StickerLayout.clamp(x: -1, y: 2)
-        XCTAssertEqual(p.x, StickerLayout.minX)
-        XCTAssertEqual(p.y, StickerLayout.maxY)
+    /// 大きいステッカーほど、端に寄せられる範囲が狭い（天板からはみ出さない）
+    func testClampDependsOnSize() {
+        let small = StickerLayout.clamp(x: -1, y: 2, footprint: StickerFootprint(shape: .circle, size: .small))
+        let large = StickerLayout.clamp(x: -1, y: 2, footprint: StickerFootprint(shape: .capsule, size: .large))
+        XCTAssertLessThan(small.x, large.x)
+        XCTAssertGreaterThan(small.y, large.y)
+        let f = StickerFootprint(shape: .capsule, size: .large)
+        XCTAssertGreaterThanOrEqual(large.x - f.halfWidth(rotation: 15), -1e-9)
+        XCTAssertLessThanOrEqual(large.y + f.halfHeight(rotation: 15) * StickerLayout.lidAspect, 1 + 1e-9)
+    }
+
+    /// まっすぐ貼ったステッカーは、ふちが天板のふちに付くところまで寄せられる
+    func testClampReachesEdge() {
+        let f = StickerFootprint(shape: .rounded, size: .medium)
+        let p = StickerLayout.clamp(x: -1, y: 2, footprint: f, rotation: 0)
+        XCTAssertEqual(p.x, f.width / 2, accuracy: 1e-9)
+        XCTAssertEqual(p.y, 1 - f.height / 2 * StickerLayout.lidAspect, accuracy: 1e-9)
+        // 傾けた分だけ外枠が広がる
+        XCTAssertGreaterThan(StickerLayout.clamp(x: -1, y: 0.5, footprint: f, rotation: 12).x, p.x)
+    }
+
+    func testShapeAndSizeFallbacks() {
+        XCTAssertEqual(StickerShape(raw: "capsule", fallbackKey: "x"), .capsule)
+        // 知らない形（新しいアプリから届いたもの）や、形の無い古いデータは、以前と同じくUIDから決める
+        let legacy = StickerShape(raw: nil, fallbackKey: "uid-1")
+        XCTAssertEqual(StickerShape(raw: "star", fallbackKey: "uid-1"), legacy)
+        XCTAssertEqual(StickerSize(raw: nil), .medium)
+        XCTAssertEqual(StickerSize(raw: "huge"), .medium)
+        // 横長でも面積は同じ
+        let d = StickerShape.capsule.dimensions(side: 10)
+        XCTAssertEqual(d.width * d.height, 100, accuracy: 1e-9)
     }
 }
 
@@ -72,7 +102,7 @@ final class StickerStoreTests: XCTestCase {
         XCTAssertEqual(a.zIndex, 1)
         XCTAssertEqual(b.zIndex, 2)
         XCTAssertTrue((-15...15).contains(b.rotation))
-        XCTAssertFalse(a.isPlaced, "受け取ったステッカーはケースにしまう")
+        XCTAssertFalse(a.isPlaced, "受け取ったステッカーは台紙に並べる")
     }
 
     func testReExchangeOverwritesSamePartner() throws {
@@ -116,6 +146,22 @@ final class StickerStoreTests: XCTestCase {
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<Sticker>()).count, 1)
         StickerStore.delete(a, in: ctx)
         XCTAssertEqual(try ctx.fetch(FetchDescriptor<Sticker>()).count, 0)
+    }
+
+    func testSaveKeepsSenderShapeAndSize() throws {
+        let ctx = try context()
+        var p = payload("a")
+        p.shape = "capsule"
+        p.size = "large"
+        let a = try StickerStore.saveReceived(p, icon: Data([1]), in: ctx)
+        XCTAssertEqual(a.shape, .capsule)
+        XCTAssertEqual(a.size, .large)
+        // 再交換で相手が形を変えていたら、新しい形にする
+        p.shape = "rounded"
+        p.size = "small"
+        let again = try StickerStore.saveReceived(p, icon: Data([2]), in: ctx)
+        XCTAssertEqual(again.shape, .rounded)
+        XCTAssertEqual(again.size, .small)
     }
 
     func testFreeSpotIgnoresUnplacedStickers() throws {

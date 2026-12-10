@@ -66,14 +66,25 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  BATTARIUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [BATTARIUITests]
+    dependencies:
+      - target: BATTARI
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: BATTARI
 schemes:
   BATTARI:
     build:
       targets:
         BATTARI: all
         BATTARITests: [test]
+        BATTARIUITests: [test]
     test:
-      targets: [BATTARITests]
+      targets: [BATTARITests, BATTARIUITests]
     run:
       commandLineArguments:
         "-useEmulator": false

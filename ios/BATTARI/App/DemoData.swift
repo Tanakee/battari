@@ -14,7 +14,7 @@ enum DemoData {
     }
 
     /// 起動引数 -sampleStickers 2 など（最大7）：端末に保存されたデータへ、交換済みのサンプルを足す。
-    /// 新しく足した分はケースにしまわれる。
+    /// 新しく足した分は台紙に並ぶ。
     /// UIDは固定なので、何度起動しても増えすぎない（同じ相手は上書き）
     @MainActor
     static func addSampleStickers(to container: ModelContainer) {
@@ -30,7 +30,9 @@ enum DemoData {
             ("中村 さくら", "CGデザイン科", 1, "イラスト描きます！"),
         ]
         for (i, (name, department, grade, message)) in samples.prefix(count).enumerated() {
-            let profile = ProfilePayload(uid: "sample-\(i)", displayName: name, department: department, grade: grade, message: message)
+            let profile = ProfilePayload(uid: "sample-\(i)", displayName: name, department: department, grade: grade, message: message,
+                                         shape: StickerShape.allCases[i % 3].rawValue,
+                                         size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue)
             _ = try? StickerStore.saveReceived(profile, icon: ImageTools.initialIcon(for: name), in: container.mainContext)
         }
         try? container.mainContext.save()
@@ -46,10 +48,13 @@ enum DemoData {
                                  iconImage: ImageTools.initialIcon(for: "田中")))
         let names = ["佐藤 みく", "鈴木 そうた", "高橋 ゆい", "伊藤 れん", "渡辺 あおい", "山本 はると", "中村 さくら", "小林 ゆうと"]
         for (i, name) in names.enumerated() {
+            // 形と大きさがばらばらになるように割り振る
             let profile = ProfilePayload(uid: "demo-\(i)", displayName: name, department: Departments.all[i % Departments.all.count],
-                                         grade: i % 4 + 1, message: i % 2 == 0 ? "よろしくお願いします！" : "")
+                                         grade: i % 4 + 1, message: i % 2 == 0 ? "よろしくお願いします！" : "",
+                                         shape: StickerShape.allCases[i % 3].rawValue,
+                                         size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue)
             if let sticker = try? StickerStore.saveReceived(profile, icon: ImageTools.initialIcon(for: name), in: context), i < 3 {
-                StickerStore.placeAtFreeSpot(sticker, in: context) // 残りはケースにしまっておく
+                StickerStore.placeAtFreeSpot(sticker, in: context) // 残りは台紙に残しておく
             }
         }
         return container

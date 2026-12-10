@@ -18,6 +18,8 @@ struct ProfileEditView: View {
     @State private var grade = 1
     @State private var message = ""
     @State private var icon: Data?
+    @State private var shape: StickerShape = .circle
+    @State private var stickerSize: StickerSize = .medium
     @State private var original: Snapshot?
     @State private var showErrors = false
     @State private var choosingSource = false
@@ -32,9 +34,13 @@ struct ProfileEditView: View {
 
     private struct Snapshot: Equatable {
         var displayName: String, department: String?, grade: Int, message: String, icon: Data?
+        var shape: StickerShape, size: StickerSize
     }
 
-    private var current: Snapshot { Snapshot(displayName: displayName, department: department, grade: grade, message: message, icon: icon) }
+    private var current: Snapshot {
+        Snapshot(displayName: displayName, department: department, grade: grade, message: message, icon: icon,
+                 shape: shape, size: stickerSize)
+    }
     private var isEditing: Bool { if case .edit = mode { return true } else { return false } }
     private var nameValid: Bool { Validation.displayName(displayName) != nil }
     private var canSave: Bool { nameValid && department != nil }
@@ -45,6 +51,23 @@ struct ProfileEditView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     iconPicker.frame(maxWidth: .infinity).padding(.top, 8)
+
+                    FieldLabel(text: "ステッカーの形").padding(.top, 24).padding(.bottom, 8)
+                    ChoiceRow(options: StickerShape.allCases, selection: $shape, height: 64) { option, selected in
+                        VStack(spacing: 5) {
+                            ShapeGlyph(shape: option, selected: selected)
+                            Text(option.name).font(.system(size: 13, weight: .bold))
+                        }
+                    }
+
+                    FieldLabel(text: "ステッカーの大きさ").padding(.top, 20).padding(.bottom, 8)
+                    ChoiceRow(options: StickerSize.allCases, selection: $stickerSize, height: 44) { option, _ in
+                        Text(option.name).font(.system(size: 15, weight: .bold))
+                    }
+                    Text("交換した相手の天板に、この形と大きさで貼られます")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.sub)
+                        .padding(.top, 6)
 
                     FieldLabel(text: "表示名", required: true).padding(.top, 24).padding(.bottom, 8)
                     HStack {
@@ -159,13 +182,12 @@ struct ProfileEditView: View {
     private var iconPicker: some View {
         Button { choosingSource = true } label: {
             ZStack(alignment: .bottomTrailing) {
-                Group {
-                    if let icon {
-                        StickerImage(image: icon, size: 112)
-                    } else {
-                        StickerImage(image: ImageTools.initialIcon(for: displayName.isEmpty ? "?" : displayName, size: 224), size: 112)
-                    }
-                }
+                // 大きさの違いが分かるように、「大」がちょうど収まる枠の中で大きさを変える
+                StickerImage(image: icon ?? ImageTools.initialIcon(for: displayName.isEmpty ? "?" : displayName, size: 224),
+                             shape: shape, size: 104 * stickerSize.scale)
+                    .frame(width: 170, height: 140)
+                    .animation(.spring(duration: 0.3, bounce: 0.25), value: shape)
+                    .animation(.spring(duration: 0.3, bounce: 0.25), value: stickerSize)
                 Image(systemName: "camera.fill")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
@@ -193,6 +215,8 @@ struct ProfileEditView: View {
             grade = profile.grade
             message = profile.message
             icon = profile.iconImage
+            shape = profile.shape
+            stickerSize = profile.size
         }
         original = current
     }
@@ -206,13 +230,16 @@ struct ProfileEditView: View {
         switch mode {
         case let .create(uid):
             context.insert(MyProfile(uid: uid, displayName: name, department: department, grade: grade,
-                                     message: message.trimmingCharacters(in: .whitespaces), iconImage: image))
+                                     message: message.trimmingCharacters(in: .whitespaces), iconImage: image,
+                                     shape: shape, size: stickerSize))
         case let .edit(profile):
             profile.displayName = name
             profile.department = department
             profile.grade = grade
             profile.message = message.trimmingCharacters(in: .whitespaces)
             profile.iconImage = image
+            profile.shapeRaw = shape.rawValue
+            profile.sizeRaw = stickerSize.rawValue
             profile.updatedAt = Date()
             dismiss()
         }
@@ -220,20 +247,33 @@ struct ProfileEditView: View {
     }
 }
 
-/// 学年の選択。標準のセグメントはガラス表現で文字が読みにくいため、自前のボタンで並べる
+/// 学年の選択
 private struct GradeSelector: View {
     @Binding var grade: Int
 
     var body: some View {
+        ChoiceRow(options: Array(Limits.grades), selection: $grade, height: 44) { value, _ in
+            Text("\(value)年").font(.system(size: 15, weight: .bold))
+        }
+    }
+}
+
+/// 横に並べた選択肢から1つ選ぶ。標準のセグメントはガラス表現で文字が読みにくいため、自前のボタンで並べる
+private struct ChoiceRow<Option: Hashable, Label: View>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    var height: CGFloat
+    @ViewBuilder var label: (Option, Bool) -> Label
+
+    var body: some View {
         HStack(spacing: 8) {
-            ForEach(Array(Limits.grades), id: \.self) { value in
-                let selected = value == grade
-                Button { grade = value } label: {
-                    Text("\(value)年")
-                        .font(.system(size: 15, weight: .bold))
+            ForEach(options, id: \.self) { option in
+                let selected = option == selection
+                Button { selection = option } label: {
+                    label(option, selected)
                         .foregroundStyle(selected ? .white : Theme.label)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(height: height)
                         .background(selected ? Theme.accent : Color.white, in: RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12)
                             .strokeBorder(selected ? Color.clear : Theme.fieldBorder, lineWidth: 1.5))
@@ -242,6 +282,25 @@ private struct GradeSelector: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+}
+
+/// 形の選択肢に出す小さな見本
+private struct ShapeGlyph: View {
+    let shape: StickerShape
+    let selected: Bool
+
+    var body: some View {
+        let d = shape.dimensions(side: 24)
+        Group {
+            switch shape {
+            case .circle: Circle().fill(.tint)
+            case .rounded: RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.tint)
+            case .capsule: Capsule().fill(.tint)
+            }
+        }
+        .frame(width: d.width, height: d.height)
+        .tint(selected ? .white : Theme.accent.opacity(0.75))
     }
 }
 

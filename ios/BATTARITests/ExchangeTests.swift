@@ -4,7 +4,7 @@ import XCTest
 final class ExchangeMessageTests: XCTestCase {
     private let preview = ProfilePreview(token: "0A1B2C", displayName: "さとう みく", department: "情報システム専攻科", grade: 2)
     private let payload = ProfilePayload(uid: "uid-123", displayName: "さとう みく", department: "情報システム専攻科",
-                                         grade: 2, message: "よろしく！")
+                                         grade: 2, message: "よろしく！", shape: "capsule", size: "large")
 
     func testRoundTrip() throws {
         let icon = Data((0..<20_000).map { UInt8($0 % 251) })
@@ -14,6 +14,14 @@ final class ExchangeMessageTests: XCTestCase {
         for message in messages {
             XCTAssertEqual(try ExchangeMessage.decode(try message.encoded()), message)
         }
+    }
+
+    /// 形と大きさを持たない古いアプリのメッセージも読める
+    func testDecodesPayloadWithoutShape() throws {
+        let json = #"{"uid":"u","displayName":"n","department":"d","grade":1,"message":""}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(ProfilePayload.self, from: json)
+        XCTAssertNil(decoded.shape)
+        XCTAssertNil(decoded.size)
     }
 
     func testMalformed() {

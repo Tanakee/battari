@@ -8,16 +8,16 @@ struct HomeView: View {
     @Query(sort: \Sticker.zIndex) private var stickers: [Sticker]
     @State private var editing = false
     @State private var exchanging = false
-    /// ステッカーケースを開いているか
-    @State private var caseOpen = false
-    /// ケースと天板のあいだでステッカーが移る動き
+    /// 台紙と天板のあいだでステッカーが移る動き
     @Namespace private var stickerSpace
     @State private var selected: Sticker?
     /// G8で選んだ操作。シートを閉じてから反映する（表示中のステッカーを消すと落ちるため）
     @State private var pending: (Sticker, StickerAction)?
+    /// 長押しで持ち上げたステッカー（天板・台紙の共通）
+    @State private var drag = StickerDrag()
 
     private var placed: [Sticker] { stickers.filter(\.isPlaced) }
-    /// ケースにしまってあるステッカー（新しく交換した順）
+    /// 台紙にあるステッカー（新しく交換した順）
     private var stored: [Sticker] { stickers.filter { !$0.isPlaced }.sorted { $0.exchangedAt > $1.exchangedAt } }
 
     var body: some View {
@@ -26,7 +26,7 @@ struct HomeView: View {
                 Logo()
                 Spacer()
                 Button { editing = true } label: {
-                    StickerImage(image: profile.iconImage, size: 48)
+                    StickerImage(image: profile.iconImage, shape: profile.shape, size: 48)
                 }
                 .accessibilityLabel("プロフィールを編集")
             }
@@ -42,30 +42,36 @@ struct HomeView: View {
             .padding(.top, 8)
 
             LaptopLid { size in
-                StickerCanvas(stickers: placed, size: size,
-                              onTap: { selected = $0 },
-                              onMove: { sticker, x, y in StickerStore.place(sticker, x: x, y: y, in: context) },
-                              namespace: stickerSpace)
+                StickerCanvas(stickers: placed, size: size, namespace: stickerSpace)
                 if placed.isEmpty {
-                    Text(stickers.isEmpty ? "まだステッカーがありません\n近くの人と交換してみよう" : "ステッカーケースから\n貼りたいステッカーを選ぼう")
+                    Text(stickers.isEmpty ? "まだステッカーがありません\n近くの人と交換してみよう" : "台紙から\n貼りたいステッカーを選ぼう")
                         .font(.system(size: 14, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Theme.label.opacity(0.7))
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("lid")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(StickerDrag.space)) } action: { drag.lidFrame = $0 }
             .padding(.top, 16)
             .padding(.horizontal, 4)
 
-            StickerCaseBar(stickers: stored, open: $caseOpen, namespace: stickerSpace,
-                           onPlace: { sticker in
-                               withAnimation(.spring(duration: 0.45, bounce: 0.2)) {
-                                   StickerStore.placeAtFreeSpot(sticker, in: context)
-                               }
-                           },
-                           onDetail: { selected = $0 })
-                .padding(.top, 14)
+            if !stickers.isEmpty {
+                // 天板・台紙のどちらのステッカーも同じ操作
+                Text("タップで詳細・長押しで持ち上げて、天板と台紙のあいだを運べます")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.sub)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+            }
 
-            Spacer(minLength: 12)
+            StickerSheet(stickers: stored, namespace: stickerSpace, receiving: drag.isOverSheet)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("sheet")
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(StickerDrag.space)) } action: { drag.sheetFrame = $0 }
+                .padding(.top, 14)
+                .padding(.bottom, 16)
+
             Button { exchanging = true } label: {
                 Label("近くの人と交換する", systemImage: "dot.radiowaves.left.and.right")
             }
@@ -73,6 +79,14 @@ struct HomeView: View {
             .padding(.bottom, 12)
         }
         .padding(.horizontal, 20)
+        .overlay { liftedSticker }
+        .coordinateSpace(.named(StickerDrag.space))
+        .environment(drag)
+        .sensoryFeedback(.impact(weight: .light), trigger: drag.lifted?.sticker.id) { _, new in new != nil }
+        .onAppear {
+            drag.onTap = { selected = $0 }
+            drag.onDrop = { drop($0) }
+        }
         .background(Theme.background.ignoresSafeArea())
         .fullScreenCover(isPresented: $editing) {
             ProfileEditView(mode: .edit(profile))
@@ -86,7 +100,6 @@ struct HomeView: View {
             case "G3": editing = true
             case "G5", "G5r", "G6": exchanging = true
             case "G8": selected = placed.first
-            case "case": caseOpen = true
             default: break
             }
         }
@@ -98,6 +111,36 @@ struct HomeView: View {
             }
         }) { sticker in
             StickerDetailView(sticker: sticker) { pending = (sticker, $0) }
+        }
+    }
+
+    /// 指に追従する、持ち上げたステッカー。天板の上では貼ったときの角度、それ以外ではまっすぐに見せる
+    @ViewBuilder
+    private var liftedSticker: some View {
+        if let lifted = drag.lifted {
+            let sticker = lifted.sticker
+            StickerImage(image: sticker.iconImage, shape: sticker.shape,
+                         size: drag.lidFrame.width * StickerLayout.stickerSize * sticker.size.scale, lifted: true)
+                .rotationEffect(.degrees(drag.isOverLid ? sticker.rotation : 0))
+                .animation(.spring(duration: 0.25), value: drag.isOverLid)
+                .position(lifted.center)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// 離した場所で決める。天板の上ならそこに貼り、天板から台紙へ運んだなら台紙に戻す。それ以外は元の場所に戻る
+    private func drop(_ lifted: StickerDrag.Lifted) {
+        // 離した位置にそのまま置く（アニメーションさせると一度ずれてから戻って見える）
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        let lid = drag.lidFrame
+        if lid.insetBy(dx: -16, dy: -16).contains(lifted.center), lid.width > 0, lid.height > 0 {
+            withTransaction(transaction) {
+                StickerStore.place(lifted.sticker, x: (lifted.center.x - lid.minX) / lid.width,
+                                   y: (lifted.center.y - lid.minY) / lid.height, in: context)
+            }
+        } else if lifted.source == .lid, lifted.center.y > lid.maxY {
+            withTransaction(transaction) { StickerStore.unplace(lifted.sticker, in: context) }
         }
     }
 }
@@ -125,7 +168,7 @@ struct StickerDetailView: View {
             }
             .padding(.top, 16)
 
-            StickerImage(image: sticker.iconImage, shapeKey: sticker.partnerUid, size: 168)
+            StickerImage(image: sticker.iconImage, shape: sticker.shape, size: 168)
                 .rotationEffect(.degrees(sticker.rotation))
                 .padding(.top, 8)
 
@@ -162,7 +205,7 @@ struct StickerDetailView: View {
 
             Spacer()
             if sticker.isPlaced {
-                Button("はがしてケースにしまう") { finish(.unplace) }
+                Button("はがして台紙に戻す") { finish(.unplace) }
                     .buttonStyle(PillButtonStyle(kind: .gray))
             } else {
                 Button("天板に貼る") { finish(.place) }
@@ -180,7 +223,7 @@ struct StickerDetailView: View {
             Button("キャンセル", role: .cancel) {}
             Button("削除する", role: .destructive) { finish(.delete) }
         } message: {
-            Text("削除すると元に戻せません。はがすだけならケースに残ります")
+            Text("削除すると元に戻せません。はがすだけなら台紙に残ります")
         }
     }
 

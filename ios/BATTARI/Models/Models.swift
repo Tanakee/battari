@@ -12,8 +12,13 @@ final class MyProfile {
     var message: String
     @Attribute(.externalStorage) var iconImage: Data
     var updatedAt: Date
+    /// ステッカーの形（StickerShape の rawValue）。空なら形を選べるようになる前のデータ
+    var shapeRaw: String = ""
+    /// ステッカーの大きさ（StickerSize の rawValue）
+    var sizeRaw: String = ""
 
-    init(uid: String, displayName: String, department: String, grade: Int, message: String, iconImage: Data) {
+    init(uid: String, displayName: String, department: String, grade: Int, message: String, iconImage: Data,
+         shape: StickerShape = .circle, size: StickerSize = .medium) {
         self.id = UUID()
         self.uid = uid
         self.displayName = displayName
@@ -22,6 +27,8 @@ final class MyProfile {
         self.message = message
         self.iconImage = iconImage
         self.updatedAt = Date()
+        self.shapeRaw = shape.rawValue
+        self.sizeRaw = size.rawValue
     }
 }
 
@@ -44,11 +51,15 @@ final class Sticker {
     /// 度。±15度
     var rotation: Double
     var zIndex: Int
-    /// 天板に貼っているか。false ならステッカーケース（G4）にしまってある。位置・角度は次に貼るときの目安として残す
+    /// 天板に貼っているか。false なら台紙（G4）にある。位置・角度は次に貼るときの目安として残す
     var isPlaced: Bool = true
+    /// 相手が選んだ形と大きさ（受け取ったままの文字列）。空なら形を選べるようになる前のデータ
+    var shapeRaw: String = ""
+    var sizeRaw: String = ""
 
     init(partnerUid: String, displayName: String, department: String, grade: Int, message: String,
-         iconImage: Data, positionX: Double, positionY: Double, rotation: Double, zIndex: Int, isPlaced: Bool) {
+         iconImage: Data, positionX: Double, positionY: Double, rotation: Double, zIndex: Int, isPlaced: Bool,
+         shapeRaw: String = "", sizeRaw: String = "") {
         self.id = UUID()
         self.partnerUid = partnerUid
         self.displayName = displayName
@@ -62,6 +73,8 @@ final class Sticker {
         self.rotation = rotation
         self.zIndex = zIndex
         self.isPlaced = isPlaced
+        self.shapeRaw = shapeRaw
+        self.sizeRaw = sizeRaw
     }
 }
 

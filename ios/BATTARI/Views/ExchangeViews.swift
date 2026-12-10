@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// G5（交換待機）→ G6（交換確認）→ G5に戻る。受け取ったステッカーはケースにしまい、G4で選んで貼る
+/// G5（交換待機）→ G6（交換確認）→ G5に戻る。受け取ったステッカーは台紙に並べ、G4で選んで貼る
 struct ExchangeFlowView: View {
     let profile: MyProfile
     @EnvironmentObject private var auth: AuthService
@@ -32,7 +32,7 @@ struct ExchangeFlowView: View {
             #if DEBUG
             if let screen = DemoData.screen {
                 if screen == "G5r", let s = try? context.fetch(FetchDescriptor<Sticker>()).first {
-                    received = ReceivedNotice(name: s.displayName, icon: s.iconImage, shapeKey: s.partnerUid, placed: false)
+                    received = ReceivedNotice(name: s.displayName, icon: s.iconImage, shape: s.shape, placed: false)
                 }
                 if screen == "G6" { manager.debugShow(DemoData.confirming) }
                 if screen != "G5" && screen != "G5r" { return }
@@ -41,10 +41,12 @@ struct ExchangeFlowView: View {
             // 開いた時点でアカウント状態を確認する。無効化・削除されていればログアウトしてG1へ
             if await auth.checkAccount() == .revoked { return close() }
             manager.start(as: ExchangeManager.Me(
-                preview: ProfilePreview(displayName: profile.displayName, department: profile.department, grade: profile.grade),
+                preview: ProfilePreview(displayName: profile.displayName, department: profile.department, grade: profile.grade,
+                                        shape: profile.shape.rawValue, size: profile.size.rawValue),
                 thumbnail: ImageTools.thumbnail(profile.iconImage),
                 profile: ProfilePayload(uid: profile.uid, displayName: profile.displayName, department: profile.department,
-                                        grade: profile.grade, message: profile.message),
+                                        grade: profile.grade, message: profile.message,
+                                        shape: profile.shape.rawValue, size: profile.size.rawValue),
                 icon: profile.iconImage))
         }
         .onChange(of: manager.phase) { _, phase in
@@ -55,11 +57,11 @@ struct ExchangeFlowView: View {
                 saveError = nil
                 received = nil
             case let .completed(data):
-                // ケースにしまって（貼ってある相手なら天板のまま更新して）、続けて次の相手を探す
+                // 台紙に置いて（貼ってある相手なら天板のまま更新して）、続けて次の相手を探す
                 do {
                     let sticker = try StickerStore.saveReceived(data.profile, icon: data.icon, in: context)
                     received = ReceivedNotice(name: sticker.displayName, icon: sticker.iconImage,
-                                              shapeKey: sticker.partnerUid, placed: sticker.isPlaced)
+                                              shape: sticker.shape, placed: sticker.isPlaced)
                 } catch {
                     saveError = "ステッカーを保存できませんでした"
                 }
@@ -134,7 +136,7 @@ struct SearchingView: View {
                         .animation(radioOK ? .easeOut(duration: 2.4).repeatForever(autoreverses: false).delay(Double(i) * 0.8) : .default,
                                    value: pulse)
                 }
-                StickerImage(image: profile.iconImage, size: 130)
+                StickerImage(image: profile.iconImage, shape: profile.shape, size: 130)
             }
             .frame(height: 320)
             Text(radioOK ? "探しています…" : "Bluetoothを使えません")
@@ -203,7 +205,8 @@ struct ConfirmView: View {
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.top, geo.size.height * 0.1)
-                    StickerImage(image: thumbnail, size: 150)
+                    // uid はまだ届いていないので、形が無い（古いアプリの）相手は丸で見せる
+                    StickerImage(image: thumbnail, shape: StickerShape(rawValue: preview.shape ?? "") ?? .circle, size: 150)
                         .padding(.top, 28)
                     Text(preview.displayName)
                         .font(.system(size: 26, weight: .heavy))
@@ -253,7 +256,7 @@ struct ConfirmView: View {
 struct ReceivedNotice: Equatable {
     let name: String
     let icon: Data
-    let shapeKey: String
+    let shape: StickerShape
     /// 天板に貼ってある相手と再交換したとき（天板のまま更新される）
     let placed: Bool
 }
@@ -263,7 +266,7 @@ struct ReceivedBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            StickerImage(image: notice.icon, shapeKey: notice.shapeKey, size: 52)
+            StickerImage(image: notice.icon, shape: notice.shape, size: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text("ステッカーをもらいました")
                     .font(.system(size: 12, weight: .bold))
@@ -272,7 +275,7 @@ struct ReceivedBanner: View {
                     .font(.system(size: 17, weight: .heavy))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text(notice.placed ? "天板のステッカーを新しくしました" : "ケースにしまいました。ホームで貼れます")
+                Text(notice.placed ? "天板のステッカーを新しくしました" : "台紙に入れました。ホームで貼れます")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
