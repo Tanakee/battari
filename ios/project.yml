@@ -51,6 +51,12 @@ targets:
         NSBluetoothAlwaysUsageDescription: 近くの人とプロフィールを交換するためにBluetoothを使います
         NSCameraUsageDescription: アイコン画像を撮影するためにカメラを使います
         NSPhotoLibraryUsageDescription: アイコン画像を選ぶために写真ライブラリを使います
+        # 同梱している書体（Resources/Fonts。どれも SIL Open Font License）
+        UIAppFonts:
+          - DelaGothicOne-Regular.ttf
+          - MPLUS1p-Medium.ttf
+          - MPLUS1p-Bold.ttf
+          - MPLUS1p-ExtraBold.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.tanakee.battari

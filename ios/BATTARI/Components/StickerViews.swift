@@ -6,6 +6,8 @@ struct StickerImage: View {
     var shape: StickerShape = .circle
     /// 同じ面積の正方形の一辺。横長の形も、丸と同じくらいの大きさに見える
     var size: CGFloat
+    /// 白い縁（型抜きシールのふち）を付けるか。なしでも外形の大きさは変えない
+    var border = true
     var lifted = false
 
     private var dimensions: CGSize { shape.dimensions(side: size) }
@@ -23,7 +25,7 @@ struct StickerImage: View {
     var body: some View {
         // 型抜きシールの白いふち。本物のシールと同じく、絵柄に対して太めにとる
         let d = dimensions
-        let border = max(2, min(d.width, d.height) * 0.065)
+        let border = self.border ? max(2, min(d.width, d.height) * 0.065) : 0
         ZStack {
             shape().fill(Color.white)
             Group {
@@ -150,8 +152,8 @@ struct LaptopLid<Content: View>: View {
                 }
                 // 影は土台だけに落とす（ステッカーには付けない）
                 .compositingGroup()
-                .shadow(color: Color(hex: 0x1E1E3C).opacity(0.10), radius: 2, y: 2)
-                .shadow(color: Color(hex: 0x1E1E3C).opacity(0.20), radius: 18, y: 16)
+                .shadow(color: Color.black.opacity(0.10), radius: 2, y: 2)
+                .shadow(color: Color.black.opacity(0.16), radius: 18, y: 16)
                 LidEmblem(finish: finish)
                     .frame(width: geo.size.width * 0.09, height: geo.size.width * 0.09)
                 content(geo.size)
@@ -169,7 +171,7 @@ private struct LidEmblem: View {
         GeometryReader { geo in
             let s = geo.size.width
             Text("B")
-                .font(.system(size: s * 0.82, weight: .black, design: .rounded))
+                .font(.display(s * 0.78))
                 .frame(width: s, height: s)
                 .foregroundStyle(LinearGradient(colors: finish.isDark
                                                     ? [Color(hex: 0x9CA3B4), Color(hex: 0x4A5062), Color(hex: 0x8A91A2)]
@@ -200,7 +202,7 @@ struct StickerCanvas: View {
             let p = StickerLayout.clamp(x: sticker.positionX, y: sticker.positionY,
                                         footprint: sticker.footprint, rotation: rotation)
             StickerImage(image: sticker.iconImage, shape: sticker.shape,
-                         size: size.width * StickerLayout.stickerSize * sticker.size.scale)
+                         size: size.width * StickerLayout.stickerSize * sticker.size.scale, border: sticker.hasBorder)
                 .rotationEffect(.degrees(rotation))
                 .matchedSticker(sticker.id, in: namespace)
                 .modifier(LiftableIf(enabled: interactive, sticker: sticker))

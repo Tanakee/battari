@@ -38,7 +38,8 @@ enum DemoData {
                                          department: Departments.all[i % Departments.all.count], grade: i % 4 + 1,
                                          message: messages[i % messages.count],
                                          shape: StickerShape.allCases[i % 3].rawValue,
-                                         size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue)
+                                         size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue,
+                                         border: i % 4 != 2)
             // 苗字が同じでも見分けられるよう、色は通し番号で変える
             _ = try? StickerStore.saveReceived(profile, icon: ImageTools.initialIcon(for: "\(family)\(i)"), in: context)
         }
@@ -59,7 +60,8 @@ enum DemoData {
             let profile = ProfilePayload(uid: "demo-\(i)", displayName: name, department: Departments.all[i % Departments.all.count],
                                          grade: i % 4 + 1, message: i % 2 == 0 ? "よろしくお願いします！" : "",
                                          shape: StickerShape.allCases[i % 3].rawValue,
-                                         size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue)
+                                         size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue,
+                                         border: i % 4 != 2)
             if let sticker = try? StickerStore.saveReceived(profile, icon: ImageTools.initialIcon(for: name), in: context), i < 3 {
                 StickerStore.placeAtFreeSpot(sticker, in: context) // 残りは台紙に残しておく
             }

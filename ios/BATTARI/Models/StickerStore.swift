@@ -24,6 +24,7 @@ enum StickerStore {
             existing.exchangedAt = Date()
             existing.shapeRaw = profile.shape ?? ""
             existing.sizeRaw = profile.size ?? ""
+            existing.hasBorder = profile.border ?? true
             if !existing.isPlaced {
                 let spot = freeSpot(among: all, excluding: existing, for: existing.footprint, using: &rng)
                 existing.positionX = spot.x
@@ -41,7 +42,8 @@ enum StickerStore {
                               grade: profile.grade, message: profile.message, iconImage: icon,
                               positionX: spot.x, positionY: spot.y,
                               rotation: StickerLayout.randomRotation(using: &rng), zIndex: top, isPlaced: false,
-                              shapeRaw: profile.shape ?? "", sizeRaw: profile.size ?? "")
+                              shapeRaw: profile.shape ?? "", sizeRaw: profile.size ?? "",
+                              hasBorder: profile.border ?? true)
         context.insert(sticker)
         try context.save()
         return sticker

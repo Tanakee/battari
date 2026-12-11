@@ -38,16 +38,17 @@ struct EmailEntryView: View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer().frame(height: 56)
             Logo(size: 40)
+                .padding(.leading, 4)
             Text("話した相手と、スマホを近づけて\nステッカーを交換しよう")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.app(15, .semibold))
                 .foregroundStyle(Theme.sub)
-                .padding(.top, 8)
+                .padding(.top, 22)
 
             Text("学籍メールで登録")
-                .font(.system(size: 22, weight: .heavy))
+                .font(.app(22, .heavy))
                 .padding(.top, 48)
             Text("学籍番号を入力すると、学籍メールに6桁の認証コードを送ります。")
-                .font(.system(size: 14))
+                .font(.app(14))
                 .foregroundStyle(Theme.sub)
                 .lineSpacing(4)
                 .padding(.top, 8)
@@ -55,7 +56,7 @@ struct EmailEntryView: View {
             FieldLabel(text: "学籍番号", required: true).padding(.top, 28).padding(.bottom, 8)
             HStack(spacing: 4) {
                 TextField("s2301234", text: $studentId)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.app(17, .semibold))
                     .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -67,7 +68,7 @@ struct EmailEntryView: View {
                         studentId = Validation.truncated(new, to: Limits.studentIdLength)
                     }
                 Text("@\(School.mailDomain)")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.app(15, .bold))
                     .foregroundStyle(Theme.label)
                     .lineLimit(1)
                     .layoutPriority(1)
@@ -134,35 +135,35 @@ struct CodeEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { dismiss() } label: {
-                Label("戻る", systemImage: "chevron.left").font(.system(size: 16, weight: .semibold))
+                Label("戻る", systemImage: "chevron.left").font(.app(16, .semibold))
             }
             .padding(.top, 8)
 
             Text("認証コードを入力")
-                .font(.system(size: 26, weight: .heavy))
+                .font(.app(26, .heavy))
                 .padding(.top, 32)
             Text(email)
-                .font(.system(size: 16, weight: .bold))
+                .font(.app(16, .bold))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             Text("に届いた6桁のコードを入力してください。")
-                .font(.system(size: 14))
+                .font(.app(14))
                 .foregroundStyle(Theme.sub)
 
             codeBoxes.padding(.top, 24)
             ErrorText(text: error).padding(.top, 10)
             if let info {
-                Text(info).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(hex: 0x1B8A4B)).padding(.top, 10)
+                Text(info).font(.app(13, .semibold)).foregroundStyle(Theme.green).padding(.top, 10)
             }
 
             HStack(spacing: 4) {
                 Text("コードが届かない場合").foregroundStyle(Theme.sub)
                 Button(waitSeconds > 0 ? "再送信（\(waitSeconds)秒後）" : "再送信", action: resend)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.app(14, .bold))
                     .disabled(waitSeconds > 0)
             }
-            .font(.system(size: 14))
+            .font(.app(14))
             .frame(maxWidth: .infinity)
             .padding(.top, 20)
 
@@ -203,7 +204,7 @@ struct CodeEntryView: View {
                     let chars = Array(code)
                     let active = focused && i == min(chars.count, Limits.otpLength - 1)
                     Text(i < chars.count ? String(chars[i]) : "")
-                        .font(.system(size: 28, weight: .heavy, design: .rounded))
+                        .font(.display(28))
                         .frame(maxWidth: .infinity)
                         .frame(height: 60)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14))

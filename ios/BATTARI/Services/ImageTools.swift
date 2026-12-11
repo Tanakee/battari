@@ -30,20 +30,16 @@ enum ImageTools {
     static func initialIcon(for name: String, size: Int = Limits.iconSize) -> Data {
         let side = CGFloat(size)
         let initial = name.trimmingCharacters(in: .whitespaces).first.map(String.init) ?? "?"
-        let (top, bottom) = Palette.gradient(for: name)
+        let color = Palette.color(for: name)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
         let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { ctx in
-            let colors = [top.cgColor, bottom.cgColor] as CFArray
-            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
-            ctx.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: side, y: side), options: [])
-            let font = UIFont.systemFont(ofSize: side * 0.46, weight: .heavy)
-            let shadow = NSShadow()
-            shadow.shadowColor = UIColor.black.withAlphaComponent(0.25)
-            shadow.shadowOffset = CGSize(width: 0, height: side * 0.01)
-            shadow.shadowBlurRadius = side * 0.02
-            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white, .shadow: shadow]
+            color.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            // 画数の多い漢字でもつぶれないよう、ロゴ用の極太ではなく本文の一番太い書体で描く
+            let font = UIFont(name: AppFont.body(.heavy), size: side * 0.48) ?? .systemFont(ofSize: side * 0.46, weight: .heavy)
+            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white]
             let text = initial as NSString
             let textSize = text.size(withAttributes: attrs)
             text.draw(at: CGPoint(x: (side - textSize.width) / 2, y: (side - textSize.height) / 2), withAttributes: attrs)
@@ -59,16 +55,15 @@ enum ImageTools {
 }
 
 enum Palette {
-    private static let pairs: [(UInt32, UInt32)] = [
-        (0xFF8A5B, 0xF2416B), (0x4FA8F5, 0x5B5BD6), (0x6FD08C, 0x23A06B), (0xFFC84A, 0xF29A1F),
-        (0xB57CF5, 0x7B3FE0), (0xF26BB0, 0xD8336D), (0x2DD4BF, 0x0E9FCF), (0x5B9BF5, 0x2F5FE0),
-        (0x9BDB4D, 0x2FA84F), (0xFFA36B, 0xF0601F), (0x8C9BFF, 0x5B6BEA), (0xFF7A7A, 0xE5484D),
+    /// ステッカーらしい、はっきりした原色（グラデーションにはしない）
+    private static let colors: [UInt32] = [
+        0xFF4A1C, 0xFFB800, 0x1F5BFF, 0x18A957, 0xFF5FA2, 0x00A8BD,
+        0x7A3CFF, 0xFF8A00, 0x151515, 0xE8322B, 0x0F7B5F, 0xD93A8C,
     ]
 
-    /// 名前から決まるグラデーション（同じ名前なら同じ色）
-    static func gradient(for key: String) -> (UIColor, UIColor) {
-        let (a, b) = pairs[Int(stableHash(key) % UInt64(pairs.count))]
-        return (UIColor(hex: a), UIColor(hex: b))
+    /// 名前から決まる色（同じ名前なら同じ色）
+    static func color(for key: String) -> UIColor {
+        UIColor(hex: colors[Int(stableHash(key) % UInt64(colors.count))])
     }
 
     /// 実行ごとに変わらないハッシュ（FNV-1a）

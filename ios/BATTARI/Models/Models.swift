@@ -16,9 +16,11 @@ final class MyProfile {
     var shapeRaw: String = ""
     /// ステッカーの大きさ（StickerSize の rawValue）
     var sizeRaw: String = ""
+    /// ステッカーの白い縁を付けるか
+    var hasBorder: Bool = true
 
     init(uid: String, displayName: String, department: String, grade: Int, message: String, iconImage: Data,
-         shape: StickerShape = .circle, size: StickerSize = .medium) {
+         shape: StickerShape = .circle, size: StickerSize = .medium, hasBorder: Bool = true) {
         self.id = UUID()
         self.uid = uid
         self.displayName = displayName
@@ -29,6 +31,7 @@ final class MyProfile {
         self.updatedAt = Date()
         self.shapeRaw = shape.rawValue
         self.sizeRaw = size.rawValue
+        self.hasBorder = hasBorder
     }
 }
 
@@ -56,10 +59,12 @@ final class Sticker {
     /// 相手が選んだ形と大きさ（受け取ったままの文字列）。空なら形を選べるようになる前のデータ
     var shapeRaw: String = ""
     var sizeRaw: String = ""
+    /// 相手が選んだ、白い縁を付けるか
+    var hasBorder: Bool = true
 
     init(partnerUid: String, displayName: String, department: String, grade: Int, message: String,
          iconImage: Data, positionX: Double, positionY: Double, rotation: Double, zIndex: Int, isPlaced: Bool,
-         shapeRaw: String = "", sizeRaw: String = "") {
+         shapeRaw: String = "", sizeRaw: String = "", hasBorder: Bool = true) {
         self.id = UUID()
         self.partnerUid = partnerUid
         self.displayName = displayName
@@ -75,6 +80,7 @@ final class Sticker {
         self.isPlaced = isPlaced
         self.shapeRaw = shapeRaw
         self.sizeRaw = sizeRaw
+        self.hasBorder = hasBorder
     }
 }
 

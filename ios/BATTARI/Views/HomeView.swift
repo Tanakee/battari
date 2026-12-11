@@ -72,7 +72,7 @@ struct HomeView: View {
                 Logo()
                 Spacer()
                 Button { editing = true } label: {
-                    StickerImage(image: profile.iconImage, shape: profile.shape, size: 48)
+                    StickerImage(image: profile.iconImage, shape: profile.shape, size: 48, border: profile.hasBorder)
                 }
                 .accessibilityLabel("プロフィールを編集")
             }
@@ -80,9 +80,9 @@ struct HomeView: View {
 
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Text(Format.stickerCount(stickers.count))
-                    .font(.system(size: 44, weight: .black, design: .rounded))
+                    .font(.display(44))
                 Text("枚のステッカー")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.app(15, .bold))
                     .foregroundStyle(Theme.sub)
             }
             .padding(.top, 8)
@@ -91,7 +91,7 @@ struct HomeView: View {
                 StickerCanvas(stickers: placed, size: size, namespace: stickerSpace)
                 if placed.isEmpty {
                     Text(stickers.isEmpty ? "まだステッカーがありません\n近くの人と交換してみよう" : "台紙から\n貼りたいステッカーを選ぼう")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.app(14, .semibold))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Theme.label.opacity(0.7))
                 }
@@ -105,7 +105,7 @@ struct HomeView: View {
             if !stickers.isEmpty {
                 // 天板・台紙のどちらのステッカーも同じ操作
                 Text("タップで詳細・長押しで運ぶ・2本指でひねって回す")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.app(11, .semibold))
                     .foregroundStyle(Theme.sub)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
@@ -153,7 +153,7 @@ struct HomeView: View {
             let sticker = lifted.sticker
             let twisting = drag.twist?.sticker.id == sticker.id
             StickerImage(image: sticker.iconImage, shape: sticker.shape,
-                         size: drag.lidFrame.width * StickerLayout.stickerSize * sticker.size.scale, lifted: true)
+                         size: drag.lidFrame.width * StickerLayout.stickerSize * sticker.size.scale, border: sticker.hasBorder, lifted: true)
                 .rotationEffect(.degrees(drag.dropsOnLid || twisting ? drag.rotation(of: sticker) : 0))
                 .animation(.spring(duration: 0.25), value: drag.dropsOnLid)
                 .position(lifted.center)
@@ -212,7 +212,7 @@ struct StickerDetailView: View {
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.app(15, .bold))
                         .foregroundStyle(Theme.label)
                         .frame(width: 36, height: 36)
                         .background(Theme.gray, in: Circle())
@@ -221,17 +221,17 @@ struct StickerDetailView: View {
             }
             .padding(.top, 16)
 
-            StickerImage(image: sticker.iconImage, shape: sticker.shape, size: 168)
+            StickerImage(image: sticker.iconImage, shape: sticker.shape, size: 168, border: sticker.hasBorder)
                 .rotationEffect(.degrees(sticker.rotation))
                 .padding(.top, 8)
 
             Text(sticker.displayName)
-                .font(.system(size: 26, weight: .heavy))
+                .font(.app(26, .heavy))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.top, 24)
             Text(sticker.departmentAndGrade)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.app(15, .semibold))
                 .foregroundStyle(Theme.sub)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -239,7 +239,7 @@ struct StickerDetailView: View {
 
             if !sticker.message.isEmpty {
                 Text(sticker.message)
-                    .font(.system(size: 15))
+                    .font(.app(15))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -253,7 +253,7 @@ struct StickerDetailView: View {
                 Spacer()
                 Text(Format.dateTime(sticker.exchangedAt)).fontWeight(.semibold)
             }
-            .font(.system(size: 14))
+            .font(.app(14))
             .padding(.top, 20)
 
             Spacer()

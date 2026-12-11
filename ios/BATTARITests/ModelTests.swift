@@ -192,6 +192,14 @@ final class StickerStoreTests: XCTestCase {
         XCTAssertEqual(again.size, .small)
     }
 
+    func testSaveKeepsSenderBorderChoice() throws {
+        let ctx = try context()
+        var p = payload("a")
+        XCTAssertTrue(try StickerStore.saveReceived(p, icon: Data([1]), in: ctx).hasBorder, "縁を送らない古いアプリからは縁あり")
+        p.border = false
+        XCTAssertFalse(try StickerStore.saveReceived(p, icon: Data([2]), in: ctx).hasBorder)
+    }
+
     func testRotateKeepsStickerOnLid() throws {
         let ctx = try context()
         var p = payload("a")

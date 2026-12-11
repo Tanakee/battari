@@ -20,6 +20,7 @@ struct ProfileEditView: View {
     @State private var icon: Data?
     @State private var shape: StickerShape = .circle
     @State private var stickerSize: StickerSize = .medium
+    @State private var hasBorder = true
     @State private var original: Snapshot?
     @State private var showErrors = false
     @State private var choosingSource = false
@@ -34,12 +35,12 @@ struct ProfileEditView: View {
 
     private struct Snapshot: Equatable {
         var displayName: String, department: String?, grade: Int, message: String, icon: Data?
-        var shape: StickerShape, size: StickerSize
+        var shape: StickerShape, size: StickerSize, hasBorder: Bool
     }
 
     private var current: Snapshot {
         Snapshot(displayName: displayName, department: department, grade: grade, message: message, icon: icon,
-                 shape: shape, size: stickerSize)
+                 shape: shape, size: stickerSize, hasBorder: hasBorder)
     }
     private var isEditing: Bool { if case .edit = mode { return true } else { return false } }
     private var nameValid: Bool { Validation.displayName(displayName) != nil }
@@ -56,16 +57,20 @@ struct ProfileEditView: View {
                     ChoiceRow(options: StickerShape.allCases, selection: $shape, height: 64) { option, selected in
                         VStack(spacing: 5) {
                             ShapeGlyph(shape: option, selected: selected)
-                            Text(option.name).font(.system(size: 13, weight: .bold))
+                            Text(option.name).font(.app(13, .bold))
                         }
                     }
 
                     FieldLabel(text: "ステッカーの大きさ").padding(.top, 20).padding(.bottom, 8)
                     ChoiceRow(options: StickerSize.allCases, selection: $stickerSize, height: 44) { option, _ in
-                        Text(option.name).font(.system(size: 15, weight: .bold))
+                        Text(option.name).font(.app(15, .bold))
                     }
-                    Text("交換した相手の天板に、この形と大きさで貼られます")
-                        .font(.system(size: 12))
+                    FieldLabel(text: "ステッカーの縁").padding(.top, 20).padding(.bottom, 8)
+                    ChoiceRow(options: [true, false], selection: $hasBorder, height: 44) { option, _ in
+                        Text(option ? "白い縁あり" : "縁なし").font(.app(15, .bold))
+                    }
+                    Text("交換した相手の天板に、この形・大きさ・縁で貼られます")
+                        .font(.app(12))
                         .foregroundStyle(Theme.sub)
                         .padding(.top, 6)
 
@@ -77,8 +82,8 @@ struct ProfileEditView: View {
                                 displayName = Validation.truncated(new, to: Limits.displayNameLength)
                             }
                         Text("\(displayName.count)/\(Limits.displayNameLength)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0xA9ACBC))
+                            .font(.app(12, .semibold))
+                            .foregroundStyle(Theme.placeholder)
                     }
                     .fieldStyle(focused: focus == .name, error: showErrors && !nameValid)
                     ErrorText(text: showErrors && !nameValid ? "入力してください" : nil).padding(.top, 6)
@@ -88,7 +93,7 @@ struct ProfileEditView: View {
                     Button { choosingDepartment = true } label: {
                         HStack {
                             Text(department ?? "選択してください")
-                                .foregroundStyle(department == nil ? Color(hex: 0xA9ACBC) : Theme.ink)
+                                .foregroundStyle(department == nil ? Theme.placeholder : Theme.ink)
                             Spacer()
                             Image(systemName: "chevron.down").foregroundStyle(Theme.sub)
                         }
@@ -110,8 +115,8 @@ struct ProfileEditView: View {
                                 message = Validation.truncated(new.replacingOccurrences(of: "\n", with: ""), to: Limits.messageLength)
                             }
                         Text("\(message.count)/\(Limits.messageLength)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0xA9ACBC))
+                            .font(.app(12, .semibold))
+                            .foregroundStyle(Theme.placeholder)
                     }
                     .padding(.vertical, 12)
                     .fieldStyle(focused: focus == .message)
@@ -164,13 +169,13 @@ struct ProfileEditView: View {
 
     private var navBar: some View {
         ZStack {
-            Text(isEditing ? "プロフィール編集" : "プロフィール作成").font(.system(size: 17, weight: .bold))
+            Text(isEditing ? "プロフィール編集" : "プロフィール作成").font(.app(17, .bold))
             HStack {
                 if isEditing {
                     Button("キャンセル") {
                         if current != original { confirmDiscard = true } else { dismiss() }
                     }
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.app(16, .semibold))
                 }
                 Spacer()
             }
@@ -184,22 +189,22 @@ struct ProfileEditView: View {
             ZStack(alignment: .bottomTrailing) {
                 // 大きさの違いが分かるように、「大」がちょうど収まる枠の中で大きさを変える
                 StickerImage(image: icon ?? ImageTools.initialIcon(for: displayName.isEmpty ? "?" : displayName, size: 224),
-                             shape: shape, size: 104 * stickerSize.scale)
+                             shape: shape, size: 104 * stickerSize.scale, border: hasBorder)
                     .frame(width: 170, height: 140)
                     .animation(.spring(duration: 0.3, bounce: 0.25), value: shape)
                     .animation(.spring(duration: 0.3, bounce: 0.25), value: stickerSize)
                 Image(systemName: "camera.fill")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.app(14, .bold))
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
-                    .background(Theme.accent, in: Circle())
+                    .background(Theme.ink, in: Circle())
                     .overlay(Circle().stroke(Color.white, lineWidth: 3))
             }
         }
         .accessibilityLabel("アイコン画像を変更")
         .overlay(alignment: .bottom) {
             Text("このアイコンがステッカーになります")
-                .font(.system(size: 12))
+                .font(.app(12))
                 .foregroundStyle(Theme.sub)
                 .fixedSize()
                 .offset(y: 24)
@@ -217,6 +222,7 @@ struct ProfileEditView: View {
             icon = profile.iconImage
             shape = profile.shape
             stickerSize = profile.size
+            hasBorder = profile.hasBorder
         }
         original = current
     }
@@ -231,7 +237,7 @@ struct ProfileEditView: View {
         case let .create(uid):
             context.insert(MyProfile(uid: uid, displayName: name, department: department, grade: grade,
                                      message: message.trimmingCharacters(in: .whitespaces), iconImage: image,
-                                     shape: shape, size: stickerSize))
+                                     shape: shape, size: stickerSize, hasBorder: hasBorder))
         case let .edit(profile):
             profile.displayName = name
             profile.department = department
@@ -240,6 +246,7 @@ struct ProfileEditView: View {
             profile.iconImage = image
             profile.shapeRaw = shape.rawValue
             profile.sizeRaw = stickerSize.rawValue
+            profile.hasBorder = hasBorder
             profile.updatedAt = Date()
             dismiss()
         }
@@ -253,7 +260,7 @@ private struct GradeSelector: View {
 
     var body: some View {
         ChoiceRow(options: Array(Limits.grades), selection: $grade, height: 44) { value, _ in
-            Text("\(value)年").font(.system(size: 15, weight: .bold))
+            Text("\(value)年").font(.app(15, .bold))
         }
     }
 }
@@ -274,7 +281,7 @@ private struct ChoiceRow<Option: Hashable, Label: View>: View {
                         .foregroundStyle(selected ? .white : Theme.label)
                         .frame(maxWidth: .infinity)
                         .frame(height: height)
-                        .background(selected ? Theme.accent : Color.white, in: RoundedRectangle(cornerRadius: 12))
+                        .background(selected ? Theme.ink : Color.white, in: RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12)
                             .strokeBorder(selected ? Color.clear : Theme.fieldBorder, lineWidth: 1.5))
                 }
@@ -300,7 +307,7 @@ private struct ShapeGlyph: View {
             }
         }
         .frame(width: d.width, height: d.height)
-        .tint(selected ? .white : Theme.accent.opacity(0.75))
+        .tint(selected ? .white : Theme.label.opacity(0.55))
     }
 }
 
@@ -312,7 +319,7 @@ private struct DepartmentSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("学科を選択")
-                .font(.system(size: 17, weight: .bold))
+                .font(.app(17, .bold))
                 .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 20)
@@ -326,11 +333,11 @@ private struct DepartmentSheet: View {
                         } label: {
                             HStack {
                                 Text(name)
-                                    .font(.system(size: 16, weight: selection == name ? .bold : .regular))
+                                    .font(.app(16, selection == name ? .bold : .regular))
                                     .foregroundStyle(Theme.ink)
                                 Spacer()
                                 if selection == name {
-                                    Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.accent)
+                                    Image(systemName: "checkmark").font(.app(15, .bold)).foregroundStyle(Theme.accent)
                                 }
                             }
                             .padding(.horizontal, 24)

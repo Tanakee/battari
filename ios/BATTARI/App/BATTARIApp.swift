@@ -28,6 +28,8 @@ struct BATTARIApp: App {
             RootView()
                 .environmentObject(auth)
                 .tint(Theme.accent)
+                // 書体を指定していない文字（入力欄など）も本文の書体にする
+                .font(.app(17))
         }
         .modelContainer(container)
     }
@@ -91,9 +93,9 @@ struct NotConfiguredView: View {
         VStack(spacing: 16) {
             Logo()
             Text("Firebaseの設定ファイルがありません")
-                .font(.headline)
+                .font(.app(17, .bold))
             Text("GoogleService-Info.plist を ios/BATTARI/ に置いてから、もう一度ビルドしてください。")
-                .font(.subheadline)
+                .font(.app(15))
                 .foregroundStyle(Theme.sub)
                 .multilineTextAlignment(.center)
             #if DEBUG
@@ -101,7 +103,7 @@ struct NotConfiguredView: View {
                 .buttonStyle(PillButtonStyle())
                 .padding(.top, 24)
             Text("開発用です。認証を飛ばして、プロフィール作成とBLEでの交換を試せます。データはこの端末に保存されます。")
-                .font(.footnote)
+                .font(.app(13))
                 .foregroundStyle(Theme.sub)
                 .multilineTextAlignment(.center)
             #endif

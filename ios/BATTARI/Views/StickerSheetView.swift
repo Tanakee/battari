@@ -13,10 +13,10 @@ struct StickerSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("台紙")
-                    .font(.system(size: 15, weight: .heavy))
+                    .font(.app(18, .heavy))
                     .foregroundStyle(Theme.ink)
                 Text("\(stickers.count)枚")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.app(13, .heavy))
                     .foregroundStyle(Theme.sub)
                 Spacer()
             }
@@ -30,7 +30,8 @@ struct StickerSheet: View {
                     ScrollView {
                         StickerPackingLayout {
                             ForEach(stickers) { sticker in
-                                StickerImage(image: sticker.iconImage, shape: sticker.shape, size: base * sticker.size.scale)
+                                StickerImage(image: sticker.iconImage, shape: sticker.shape, size: base * sticker.size.scale,
+                                             border: sticker.hasBorder)
                                     .matchedGeometryEffect(id: sticker.id, in: namespace)
                                     .liftableSticker(sticker, from: .sheet)
                                     .accessibilityLabel("\(sticker.displayName)さんのステッカー")
@@ -51,7 +52,7 @@ struct StickerSheet: View {
                         .allowsHitTesting(false)
                     if stickers.isEmpty {
                         Text(receiving ? "ここで離すと台紙に戻します" : "台紙のステッカーは全部貼りました\n近くの人と交換して増やそう")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.app(13, .semibold))
                             .multilineTextAlignment(.center)
                             .foregroundStyle(Theme.sub)
                     }
@@ -106,16 +107,16 @@ private struct BackingPaper: View {
     var body: some View {
         let paper = RoundedRectangle(cornerRadius: 18, style: .continuous)
         paper
-            .fill(LinearGradient(colors: [.white, Color(hex: 0xF3F4F8)], startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(colors: [.white, Color(hex: 0xF7F5F1)], startPoint: .top, endPoint: .bottom))
             .overlay(paper.strokeBorder(Color.black.opacity(0.06), lineWidth: 0.8))
             .overlay(alignment: .bottomTrailing) {
                 Text("BATTARI STICKERS")
-                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                    .font(.app(8, .heavy))
                     .kerning(1.5)
                     .foregroundStyle(Theme.sub.opacity(0.35))
                     .padding(10)
             }
-            .shadow(color: Color(hex: 0x1E1E3C).opacity(0.06), radius: 1, y: 1)
-            .shadow(color: Color(hex: 0x1E1E3C).opacity(0.08), radius: 10, y: 6)
+            .shadow(color: Color.black.opacity(0.05), radius: 1, y: 1)
+            .shadow(color: Color.black.opacity(0.07), radius: 10, y: 6)
     }
 }

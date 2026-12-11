@@ -10,6 +10,8 @@ struct ProfilePreview: Codable, Equatable {
     /// ステッカーの形と大きさ（rawValue）。古いアプリから届くと nil
     var shape: String? = nil
     var size: String? = nil
+    /// 白い縁を付けるか。古いアプリから届くと nil（縁ありとして扱う）
+    var border: Bool? = nil
 }
 
 /// 双方が承認した後に送るプロフィール
@@ -22,6 +24,8 @@ struct ProfilePayload: Codable, Equatable {
     /// ステッカーの形と大きさ（rawValue）。古いアプリから届くと nil
     var shape: String? = nil
     var size: String? = nil
+    /// 白い縁を付けるか。古いアプリから届くと nil（縁ありとして扱う）
+    var border: Bool? = nil
 }
 
 /// BLEでやりとりするメッセージ。
