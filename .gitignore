@@ -1,3 +1,9 @@
 .DS_Store
 __pycache__/
 ~$*
+.firebase/
+.firebaserc
+*-debug.log
+
+# archify で作った図の作業フォルダ
+.archify/
