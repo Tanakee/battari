@@ -42,15 +42,25 @@ final class StickerDragUITests: XCTestCase {
         XCTAssertTrue(sheet.frame.contains(sticker("佐藤 みく").frame.center), "台紙に戻る")
     }
 
-    /// 天板の端までぴったり寄せられる
-    func testStickerReachesLidEdge() {
+    /// 端に寄せようとして天板の外まで引っぱっても、取り消されずに端へぴったり付く
+    func testStickerReachesLidEdgeEvenWhenOvershooting() {
         let s = sticker("佐藤 みく")
         XCTAssertTrue(s.waitForExistence(timeout: 5))
-        liftAndDrop(s, to: lid.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
-        let f = sticker("佐藤 みく").frame
-        // 回転している分、外枠は少し広く見えるので数ptの余裕をみる
-        XCTAssertLessThan(f.minX - lid.frame.minX, 6, "左端に付く")
-        XCTAssertGreaterThanOrEqual(f.minX - lid.frame.minX, -6, "はみ出さない")
+        liftAndDrop(s, to: lid.coordinate(withNormalizedOffset: CGVector(dx: 1.08, dy: 0.5)))
+        // 佐藤さんは丸なので、外枠＝見た目のふち
+        XCTAssertEqual(sticker("佐藤 みく").frame.maxX, lid.frame.maxX, accuracy: 1.5, "右端にぴったり付く")
+        liftAndDrop(sticker("佐藤 みく"), to: lid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.1)))
+        XCTAssertEqual(sticker("佐藤 みく").frame.minY, lid.frame.minY, accuracy: 1.5, "上端にぴったり付く")
+    }
+
+    /// 2本指でひねると角度が変わる
+    func testTwistRotatesSticker() {
+        let s = sticker("佐藤 みく")
+        XCTAssertTrue(s.waitForExistence(timeout: 5))
+        let before = Int((s.value as? String)?.dropLast() ?? "") ?? 0
+        s.rotate(.pi / 4, withVelocity: 1)
+        let after = Int((sticker("佐藤 みく").value as? String)?.dropLast() ?? "") ?? 0
+        XCTAssertGreaterThan(abs(after - before), 20, "回る（\(before)度 → \(after)度）")
     }
 
     func testTapOpensDetailOnBothPlaces() {
@@ -63,6 +73,24 @@ final class StickerDragUITests: XCTestCase {
         XCTAssertTrue(onSheet.waitForExistence(timeout: 3))
         onSheet.tap()
         XCTAssertTrue(app.buttons["天板に貼る"].waitForExistence(timeout: 3))
+    }
+}
+
+/// 台紙にステッカーが多いとき
+final class StickerSheetScrollUITests: XCTestCase {
+    func testSheetScrollsVertically() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-demoScreen", "G4", "-sampleStickers", "30"]
+        app.launch()
+        let sheet = app.descendants(matching: .any)["sheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        let first = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "小林 ゆうとさんのステッカー")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let before = first.frame.minY
+        // ステッカーの上から指を動かしてもスクロールする
+        sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            .press(forDuration: 0.05, thenDragTo: sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        XCTAssertLessThan(first.frame.minY, before - 50, "台紙が上へスクロールする")
     }
 }
 

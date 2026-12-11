@@ -6,8 +6,10 @@ enum StickerLayout {
     static let lidAspect = 1.41
     /// 大きさ「中」のステッカーの一辺（天板の幅に対する割合）。幅30cmの天板に5cmほどのシールを貼った大きさ
     static let stickerSize = 0.17
-    /// 貼るときの角度の上限（度）
+    /// 交換したステッカーを貼るときに、自動で付ける角度の上限（度）。自分でひねればどの角度にもできる
     static let maxRotation = 15.0
+    /// この角度より小さければ、まっすぐ（0度）に吸い付かせる
+    static let snapAngle = 4.0
     /// ステッカーの中心が動ける範囲。ステッカーのふちが天板のふちにぴったり付くところまで寄せられる。
     /// 角度が決まっていないとき（これから貼る位置を探すとき）は、最大の角度でもはみ出さないようにする
     static func range(for f: StickerFootprint, rotation: Double = maxRotation) -> (x: ClosedRange<Double>, y: ClosedRange<Double>) {
@@ -42,6 +44,14 @@ enum StickerLayout {
             }
         }
         return best
+    }
+
+    /// -180〜180度に収め、0度の近くはまっすぐにそろえる
+    static func normalizedRotation(_ degrees: Double) -> Double {
+        var r = degrees.truncatingRemainder(dividingBy: 360)
+        if r > 180 { r -= 360 }
+        if r <= -180 { r += 360 }
+        return abs(r) < snapAngle ? 0 : r
     }
 
     static func randomRotation<G: RandomNumberGenerator>(using rng: inout G) -> Double {

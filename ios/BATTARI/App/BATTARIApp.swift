@@ -12,6 +12,7 @@ struct BATTARIApp: App {
         if UserDefaults.standard.bool(forKey: "demo") {
             _auth = StateObject(wrappedValue: AuthService(demoUid: DemoData.uid))
             container = DemoData.container()
+            DemoData.addSampleStickers(to: container)
             return
         }
         #endif

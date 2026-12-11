@@ -21,6 +21,52 @@ struct HomeView: View {
     private var stored: [Sticker] { stickers.filter { !$0.isPlaced }.sorted { $0.exchangedAt > $1.exchangedAt } }
 
     var body: some View {
+        handlingStickers
+            .background(Theme.background.ignoresSafeArea())
+            .fullScreenCover(isPresented: $editing) {
+                ProfileEditView(mode: .edit(profile))
+            }
+            .fullScreenCover(isPresented: $exchanging) {
+                ExchangeFlowView(profile: profile)
+            }
+            #if DEBUG
+            .onAppear {
+                switch DemoData.screen {
+                case "G3": editing = true
+                case "G5", "G5r", "G6": exchanging = true
+                case "G8": selected = placed.first
+                default: break
+                }
+            }
+            #endif
+            .sheet(item: $selected, onDismiss: {
+                if let (sticker, action) = pending {
+                    withAnimation(.spring(duration: 0.45, bounce: 0.2)) { StickerStore.apply(action, to: sticker, in: context) }
+                    pending = nil
+                }
+            }) { sticker in
+                StickerDetailView(sticker: sticker) { pending = (sticker, $0) }
+            }
+    }
+
+    /// 持ち上げて運ぶ・ひねって回す操作をまとめて付けた画面
+    private var handlingStickers: some View {
+        let lifting: some View = collection
+            .padding(.horizontal, 20)
+            .overlay { liftedSticker }
+        return lifting
+            // 2本指でひねる。ステッカーの上だけでなく、2本の指のあいだにステッカーがあれば回せる
+            .gesture(twistGesture)
+            .sensoryFeedback(.selection, trigger: straightened) { old, new in old != nil && new == true }
+            .sensoryFeedback(.impact(weight: .light), trigger: liftedID) { _, new in new != nil }
+            .coordinateSpace(.named(StickerDrag.space))
+            .environment(drag)
+            .onAppear(perform: connectDrag)
+    }
+
+    private var liftedID: UUID? { drag.lifted?.sticker.id }
+
+    private var collection: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Logo()
@@ -58,7 +104,7 @@ struct HomeView: View {
 
             if !stickers.isEmpty {
                 // 天板・台紙のどちらのステッカーも同じ操作
-                Text("タップで詳細・長押しで持ち上げて、天板と台紙のあいだを運べます")
+                Text("タップで詳細・長押しで運ぶ・2本指でひねって回す")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.sub)
                     .frame(maxWidth: .infinity)
@@ -78,40 +124,26 @@ struct HomeView: View {
             .buttonStyle(PillButtonStyle())
             .padding(.bottom, 12)
         }
-        .padding(.horizontal, 20)
-        .overlay { liftedSticker }
-        .coordinateSpace(.named(StickerDrag.space))
-        .environment(drag)
-        .sensoryFeedback(.impact(weight: .light), trigger: drag.lifted?.sticker.id) { _, new in new != nil }
-        .onAppear {
-            drag.onTap = { selected = $0 }
-            drag.onDrop = { drop($0) }
-        }
-        .background(Theme.background.ignoresSafeArea())
-        .fullScreenCover(isPresented: $editing) {
-            ProfileEditView(mode: .edit(profile))
-        }
-        .fullScreenCover(isPresented: $exchanging) {
-            ExchangeFlowView(profile: profile)
-        }
-        #if DEBUG
-        .onAppear {
-            switch DemoData.screen {
-            case "G3": editing = true
-            case "G5", "G5r", "G6": exchanging = true
-            case "G8": selected = placed.first
-            default: break
+    }
+
+    private var twistGesture: RotationRecognizer {
+        RotationRecognizer { phase, point, degrees in
+            switch phase {
+            case .began: drag.beginTwist(at: point)
+            case .changed: drag.updateTwist(degrees: degrees)
+            case .ended, .cancelled: drag.endTwist()
             }
         }
-        #endif
-        .sheet(item: $selected, onDismiss: {
-            if let (sticker, action) = pending {
-                withAnimation(.spring(duration: 0.45, bounce: 0.2)) { StickerStore.apply(action, to: sticker, in: context) }
-                pending = nil
-            }
-        }) { sticker in
-            StickerDetailView(sticker: sticker) { pending = (sticker, $0) }
-        }
+    }
+
+    /// ひねっている最中に、まっすぐ（0度）に吸い付いたか。吸い付いた瞬間に手応えを返す
+    private var straightened: Bool? { drag.twist.map { $0.angle == 0 } }
+
+    private func connectDrag() {
+        drag.onTap = { selected = $0 }
+        drag.onDrop = { drop($0, on: $1) }
+        drag.onTwistEnd = { sticker, angle in StickerStore.rotate(sticker, to: angle, in: context) }
+        drag.stickerAt = { stickerOnLid(at: $0) }
     }
 
     /// 指に追従する、持ち上げたステッカー。天板の上では貼ったときの角度、それ以外ではまっすぐに見せる
@@ -119,28 +151,49 @@ struct HomeView: View {
     private var liftedSticker: some View {
         if let lifted = drag.lifted {
             let sticker = lifted.sticker
+            let twisting = drag.twist?.sticker.id == sticker.id
             StickerImage(image: sticker.iconImage, shape: sticker.shape,
                          size: drag.lidFrame.width * StickerLayout.stickerSize * sticker.size.scale, lifted: true)
-                .rotationEffect(.degrees(drag.isOverLid ? sticker.rotation : 0))
-                .animation(.spring(duration: 0.25), value: drag.isOverLid)
+                .rotationEffect(.degrees(drag.dropsOnLid || twisting ? drag.rotation(of: sticker) : 0))
+                .animation(.spring(duration: 0.25), value: drag.dropsOnLid)
                 .position(lifted.center)
                 .allowsHitTesting(false)
         }
     }
 
-    /// 離した場所で決める。天板の上ならそこに貼り、天板から台紙へ運んだなら台紙に戻す。それ以外は元の場所に戻る
-    private func drop(_ lifted: StickerDrag.Lifted) {
+    /// 指のあいだにある天板のステッカー（重なっていれば手前のもの）。真上になくても近ければ選ぶ
+    private func stickerOnLid(at point: CGPoint) -> Sticker? {
+        let lid = drag.lidFrame
+        guard lid.insetBy(dx: -24, dy: -24).contains(point), lid.width > 0 else { return nil }
+        let candidates = placed.map { sticker -> (Sticker, Double) in
+            let p = StickerLayout.clamp(x: sticker.positionX, y: sticker.positionY,
+                                        footprint: sticker.footprint, rotation: sticker.rotation)
+            let center = CGPoint(x: lid.minX + p.x * lid.width, y: lid.minY + p.y * lid.height)
+            let distance = hypot(point.x - center.x, point.y - center.y) / lid.width - sticker.footprint.radius
+            return (sticker, distance)
+        }
+        // ステッカーの上（距離0以下）なら一番手前のもの、そうでなければ一番近いもの（天板の幅の10%以内）
+        if let top = candidates.filter({ $0.1 <= 0 }).max(by: { $0.0.zIndex < $1.0.zIndex }) { return top.0 }
+        return candidates.filter { $0.1 < 0.1 }.min { $0.1 < $1.1 }?.0
+    }
+
+    /// 天板の上ならそこに貼り（はみ出した分は端に寄せる）、天板から台紙へ運んだなら台紙に戻す。
+    /// 台紙のステッカーを天板にかからない所で離したときは、台紙に残す
+    private func drop(_ lifted: StickerDrag.Lifted, on target: StickerDrag.DropTarget) {
         // 離した位置にそのまま置く（アニメーションさせると一度ずれてから戻って見える）
         var transaction = Transaction()
         transaction.disablesAnimations = true
         let lid = drag.lidFrame
-        if lid.insetBy(dx: -16, dy: -16).contains(lifted.center), lid.width > 0, lid.height > 0 {
+        switch target {
+        case .lid where lid.width > 0 && lid.height > 0:
             withTransaction(transaction) {
                 StickerStore.place(lifted.sticker, x: (lifted.center.x - lid.minX) / lid.width,
                                    y: (lifted.center.y - lid.minY) / lid.height, in: context)
             }
-        } else if lifted.source == .lid, lifted.center.y > lid.maxY {
+        case .sheet:
             withTransaction(transaction) { StickerStore.unplace(lifted.sticker, in: context) }
+        default:
+            break
         }
     }
 }

@@ -48,7 +48,7 @@ final class Sticker {
     var positionX: Double
     /// 天板の上端0.0〜下端1.0
     var positionY: Double
-    /// 度。±15度
+    /// 度（-180〜180）。交換したときは±15度のどれかになり、G4で2本指でひねって変えられる
     var rotation: Double
     var zIndex: Int
     /// 天板に貼っているか。false なら台紙（G4）にある。位置・角度は次に貼るときの目安として残す

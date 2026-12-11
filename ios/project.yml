@@ -2,7 +2,7 @@ name: BATTARI
 options:
   bundleIdPrefix: io.github.tanakee
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "18.0"
   developmentLanguage: ja
 configFiles:
   Debug: Signing.xcconfig

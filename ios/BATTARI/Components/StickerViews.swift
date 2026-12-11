@@ -14,7 +14,8 @@ struct StickerImage: View {
         let short = min(dimensions.width, dimensions.height)
         switch shape {
         case .circle: return AnyShape(Circle())
-        case .rounded: return AnyShape(RoundedRectangle(cornerRadius: max(0, short * 0.28 - inset), style: .continuous))
+        case .rounded:
+            return AnyShape(RoundedRectangle(cornerRadius: max(0, short * shape.cornerRatio - inset), style: .continuous))
         case .capsule: return AnyShape(Capsule(style: .continuous))
         }
     }
@@ -190,19 +191,23 @@ struct StickerCanvas: View {
     var namespace: Namespace.ID?
     /// G4 では持ち上げて動かせる。false なら見せるだけ
     var interactive = true
+    @Environment(StickerDrag.self) private var drag: StickerDrag?
 
     var body: some View {
         ForEach(stickers.sorted { $0.zIndex < $1.zIndex }) { sticker in
+            // ひねっている最中は、その角度で見せる（回してはみ出す分は内側へ寄せる）
+            let rotation = drag?.rotation(of: sticker) ?? sticker.rotation
             let p = StickerLayout.clamp(x: sticker.positionX, y: sticker.positionY,
-                                        footprint: sticker.footprint, rotation: sticker.rotation)
+                                        footprint: sticker.footprint, rotation: rotation)
             StickerImage(image: sticker.iconImage, shape: sticker.shape,
                          size: size.width * StickerLayout.stickerSize * sticker.size.scale)
-                .rotationEffect(.degrees(sticker.rotation))
+                .rotationEffect(.degrees(rotation))
                 .matchedSticker(sticker.id, in: namespace)
                 .modifier(LiftableIf(enabled: interactive, sticker: sticker))
                 .position(x: p.x * size.width, y: p.y * size.height)
                 .zIndex(Double(sticker.zIndex))
                 .accessibilityLabel("\(sticker.displayName)さんのステッカー")
+                .accessibilityValue("\(Int(rotation.rounded()))度")
                 .accessibilityAddTraits(.isButton)
         }
     }

@@ -67,6 +67,18 @@ enum StickerStore {
         try? context.save()
     }
 
+    /// 角度を変える。天板に貼ってあるなら、回してはみ出さないよう位置も内側へ寄せる
+    static func rotate(_ sticker: Sticker, to degrees: Double, in context: ModelContext) {
+        sticker.rotation = StickerLayout.normalizedRotation(degrees)
+        if sticker.isPlaced {
+            let p = StickerLayout.clamp(x: sticker.positionX, y: sticker.positionY,
+                                        footprint: sticker.footprint, rotation: sticker.rotation)
+            sticker.positionX = p.x
+            sticker.positionY = p.y
+        }
+        try? context.save()
+    }
+
     /// 台紙から貼る。空いている位置に置く。位置はG4で長押しして動かせる
     static func placeAtFreeSpot(_ sticker: Sticker, in context: ModelContext) {
         var rng = SystemRandomNumberGenerator()

@@ -24,8 +24,13 @@ enum StickerShape: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 回転させると外枠が変わるか（丸は変わらない）
-    var turnsWithRotation: Bool { self != .circle }
+    /// 角丸の半径の、短い辺に対する割合。丸は短い辺の半分（=円）、横長も短い辺の半分（=両端が半円）
+    var cornerRatio: Double {
+        switch self {
+        case .circle, .capsule: return 0.5
+        case .rounded: return 0.28
+        }
+    }
 
     /// 同じ面積の正方形の一辺が side のときの幅と高さ。形が違っても見た目の大きさがそろう
     func dimensions(side: Double) -> CGSize {
@@ -76,13 +81,14 @@ struct StickerFootprint: Equatable {
     /// 回転前の幅と高さ
     var width: Double
     var height: Double
-    var turnsWithRotation: Bool
+    /// 角丸の半径
+    var corner: Double
 
     init(shape: StickerShape, size: StickerSize) {
         let d = shape.dimensions(side: StickerLayout.stickerSize * size.scale)
         width = d.width
         height = d.height
-        turnsWithRotation = shape.turnsWithRotation
+        corner = min(d.width, d.height) * shape.cornerRatio
     }
 
     static let standard = StickerFootprint(shape: .circle, size: .medium)
@@ -90,14 +96,15 @@ struct StickerFootprint: Equatable {
     /// ほかのステッカーとの距離をはかるときの半径
     var radius: Double { (width + height) / 4 }
 
-    /// rotation 度回したときの外枠の半分（幅基準）
-    func halfWidth(rotation: Double) -> Double { rotatedExtent(width, height, rotation) / 2 }
-    func halfHeight(rotation: Double) -> Double { rotatedExtent(height, width, rotation) / 2 }
+    /// rotation 度回したとき、中心からいちばん遠い左右（上下）のふちまでの距離（幅基準）。
+    /// 角の丸みまで含めて正確に計算するので、傾けていても天板のふちにぴったり付けられる
+    func halfWidth(rotation: Double) -> Double { extent(along: width, across: height, rotation) }
+    func halfHeight(rotation: Double) -> Double { extent(along: height, across: width, rotation) }
 
-    private func rotatedExtent(_ a: Double, _ b: Double, _ rotation: Double) -> Double {
-        guard turnsWithRotation else { return a }
-        let t = abs(rotation) * .pi / 180
-        return a * cos(t) + b * sin(t)
+    /// 角丸長方形は「角の丸みを除いた内側の長方形」を回したものに、丸みの半径を足した形になる
+    private func extent(along a: Double, across b: Double, _ rotation: Double) -> Double {
+        let t = rotation * .pi / 180
+        return (a / 2 - corner) * abs(cos(t)) + (b / 2 - corner) * abs(sin(t)) + corner
     }
 }
 

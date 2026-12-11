@@ -70,6 +70,34 @@ final class StickerLayoutTests: XCTestCase {
         XCTAssertGreaterThan(StickerLayout.clamp(x: -1, y: 0.5, footprint: f, rotation: 12).x, p.x)
     }
 
+    func testNormalizedRotation() {
+        XCTAssertEqual(StickerLayout.normalizedRotation(190), -170, accuracy: 1e-9)
+        XCTAssertEqual(StickerLayout.normalizedRotation(-200), 160, accuracy: 1e-9)
+        XCTAssertEqual(StickerLayout.normalizedRotation(363), 0, "0度の近くはまっすぐにそろえる")
+        XCTAssertEqual(StickerLayout.normalizedRotation(-3.5), 0)
+        XCTAssertEqual(StickerLayout.normalizedRotation(30), 30, accuracy: 1e-9)
+    }
+
+    /// 傾けた角丸・横長は、角の丸みの分だけ外接する四角より内側まで寄せられる
+    func testExtentIsExactForRoundedShapes() {
+        // 横長（両端が半円）を回すと、端から端までは「直線部分を回した長さ＋半円の半径」
+        let capsule = StickerFootprint(shape: .capsule, size: .large)
+        let t = 15.0 * .pi / 180
+        let r = capsule.height / 2
+        XCTAssertEqual(capsule.halfWidth(rotation: 15), (capsule.width / 2 - r) * cos(t) + r, accuracy: 1e-9)
+        XCTAssertLessThan(capsule.halfWidth(rotation: 15), (capsule.width * cos(t) + capsule.height * sin(t)) / 2)
+        // 丸は回しても変わらない
+        let circle = StickerFootprint(shape: .circle, size: .small)
+        XCTAssertEqual(circle.halfWidth(rotation: 37), circle.width / 2, accuracy: 1e-9)
+    }
+
+    /// 90度回した横長は、縦長として天板に収まる
+    func testExtentFollowsLargeRotation() {
+        let f = StickerFootprint(shape: .capsule, size: .medium)
+        XCTAssertEqual(f.halfWidth(rotation: 90), f.height / 2, accuracy: 1e-9)
+        XCTAssertEqual(f.halfWidth(rotation: -180), f.width / 2, accuracy: 1e-9)
+    }
+
     func testShapeAndSizeFallbacks() {
         XCTAssertEqual(StickerShape(raw: "capsule", fallbackKey: "x"), .capsule)
         // 知らない形（新しいアプリから届いたもの）や、形の無い古いデータは、以前と同じくUIDから決める
@@ -162,6 +190,22 @@ final class StickerStoreTests: XCTestCase {
         let again = try StickerStore.saveReceived(p, icon: Data([2]), in: ctx)
         XCTAssertEqual(again.shape, .rounded)
         XCTAssertEqual(again.size, .small)
+    }
+
+    func testRotateKeepsStickerOnLid() throws {
+        let ctx = try context()
+        var p = payload("a")
+        p.shape = "capsule"
+        p.size = "large"
+        let a = try StickerStore.saveReceived(p, icon: Data([1]), in: ctx)
+        StickerStore.place(a, x: 0, y: 0.5, in: ctx)
+        StickerStore.rotate(a, to: 0, in: ctx)
+        let left = a.positionX
+        // 縦に起こしても天板からはみ出さず、はみ出さない限り位置はそのまま
+        StickerStore.rotate(a, to: 90, in: ctx)
+        XCTAssertEqual(a.rotation, 90, accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(a.positionX - a.footprint.halfWidth(rotation: 90), -1e-9)
+        XCTAssertEqual(a.positionX, left, accuracy: 1e-9, "位置は勝手に動かさない（はみ出すときだけ寄せる）")
     }
 
     func testFreeSpotIgnoresUnplacedStickers() throws {

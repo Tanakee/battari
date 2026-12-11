@@ -13,29 +13,36 @@ enum DemoData {
                     thumbnail: ImageTools.thumbnail(ImageTools.initialIcon(for: "佐藤")), waiting: false)
     }
 
-    /// 起動引数 -sampleStickers 2 など（最大7）：端末に保存されたデータへ、交換済みのサンプルを足す。
-    /// 新しく足した分は台紙に並ぶ。
-    /// UIDは固定なので、何度起動しても増えすぎない（同じ相手は上書き）
+    /// 起動引数 -sampleStickers 30 など：端末に保存されたデータへ、交換済みのサンプルを足す。
+    /// 新しく足した分は台紙に並ぶ。形と大きさはばらばらにする。
+    /// UIDは固定なので、何度起動しても増えすぎない（同じ相手は上書き）。
+    /// -removeSampleStickers YES で、足したサンプルをすべて消す
     @MainActor
     static func addSampleStickers(to container: ModelContainer) {
+        let context = container.mainContext
+        if UserDefaults.standard.bool(forKey: "removeSampleStickers") {
+            let samples = (try? context.fetch(FetchDescriptor<Sticker>()))?.filter { $0.partnerUid.hasPrefix("sample-") } ?? []
+            samples.forEach(context.delete)
+            try? context.save()
+            return
+        }
         let count = UserDefaults.standard.integer(forKey: "sampleStickers")
         guard count > 0 else { return }
-        let samples: [(String, String, Int, String)] = [
-            ("佐藤 みく", "情報システム専攻科", 2, "よろしくお願いします！"),
-            ("鈴木 そうた", "ゲームクリエイター学科", 1, "Unityでゲーム作ってます"),
-            ("高橋 ゆい", "CGデザイン科", 3, ""),
-            ("伊藤 れん", "情報工学科", 2, "話しかけてください"),
-            ("渡辺 あおい", "情報ビジネス科", 1, "簿記の勉強中です"),
-            ("山本 はると", "電気・電子工学科", 2, ""),
-            ("中村 さくら", "CGデザイン科", 1, "イラスト描きます！"),
-        ]
-        for (i, (name, department, grade, message)) in samples.prefix(count).enumerated() {
-            let profile = ProfilePayload(uid: "sample-\(i)", displayName: name, department: department, grade: grade, message: message,
+        let families = ["佐藤", "鈴木", "高橋", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田", "松本", "井上", "木村"]
+        let givens = ["みく", "そうた", "ゆい", "れん", "あおい", "はると", "さくら", "ゆうと", "ひなた", "こはる"]
+        let messages = ["よろしくお願いします！", "Unityでゲーム作ってます", "", "話しかけてください", "イラスト描きます！"]
+        for i in 0..<count {
+            let family = families[i % families.count]
+            let name = "\(family) \(givens[(i * 3) % givens.count])"
+            let profile = ProfilePayload(uid: "sample-\(i)", displayName: name,
+                                         department: Departments.all[i % Departments.all.count], grade: i % 4 + 1,
+                                         message: messages[i % messages.count],
                                          shape: StickerShape.allCases[i % 3].rawValue,
                                          size: StickerSize.allCases[(i * 2 + 1) % 3].rawValue)
-            _ = try? StickerStore.saveReceived(profile, icon: ImageTools.initialIcon(for: name), in: container.mainContext)
+            // 苗字が同じでも見分けられるよう、色は通し番号で変える
+            _ = try? StickerStore.saveReceived(profile, icon: ImageTools.initialIcon(for: "\(family)\(i)"), in: context)
         }
-        try? container.mainContext.save()
+        try? context.save()
     }
 
     @MainActor
